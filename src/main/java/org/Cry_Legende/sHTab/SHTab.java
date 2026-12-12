@@ -387,9 +387,8 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
 
     private void runPass(PlayerState s) {
         long start = System.nanoTime();
-        long evaluated = 0;
         try {
-            evaluated = s.pass();
+            s.pass();
         } catch (RuntimeException | LinkageError e) {
             s.nextDue = System.currentTimeMillis() + 1000;
             long now = System.currentTimeMillis();
@@ -399,7 +398,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
             }
         } finally {
             s.scheduled = false;
-            stats.pass(System.nanoTime() - start, evaluated);
+            stats.pass(System.nanoTime() - start, s.lastEvaluations(), s.lastEvaluationNanos());
         }
     }
 

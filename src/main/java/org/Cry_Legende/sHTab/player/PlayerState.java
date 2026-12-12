@@ -83,6 +83,9 @@ public final class PlayerState {
 
     private Settings settings;
     private Values values;
+    /** Lectures de placeholder du dernier passage et leur durée (ns). */
+    private long lastEvaluations;
+    private long lastEvaluationNanos;
     private final List<Element> active = new ArrayList<>();
     private boolean activeDirty = true;
 
@@ -168,13 +171,23 @@ public final class PlayerState {
         nextDue = 0;
     }
 
-    /**
-     * Un passage, sur le fil du joueur ; rend le nombre de placeholders lus.
-     */
-    public long pass() {
+    /** Lectures de placeholder du dernier passage. */
+    public long lastEvaluations() {
+        return lastEvaluations;
+    }
+
+    /** Durée (ns) des lectures de placeholder du dernier passage. */
+    public long lastEvaluationNanos() {
+        return lastEvaluationNanos;
+    }
+
+    /** Un passage, sur le fil du joueur. */
+    public void pass() {
+        lastEvaluations = 0;
+        lastEvaluationNanos = 0;
         if (dead || !player.isOnline()) {
             nextDue = Long.MAX_VALUE;
-            return 0;
+            return;
         }
         Settings current = host.settings();
         if (current != settings) {
@@ -182,6 +195,7 @@ public final class PlayerState {
         }
         Values before = values;
         long evaluated = values.evaluations();
+        long evaluatedNanos = values.evaluationNanos();
         if (refreshAll) {
             refreshAll = false;
             values.expireAll();
@@ -215,7 +229,8 @@ public final class PlayerState {
             due = Math.min(due, boardFrom);
         }
         nextDue = due;
-        return values == before ? values.evaluations() - evaluated : values.evaluations();
+        lastEvaluations = values.evaluations() - evaluated;
+        lastEvaluationNanos = values.evaluationNanos() - evaluatedNanos;
     }
 
     /** Nouvelle configuration : tout est refait, seuls les textes différents repartent. */
@@ -233,7 +248,7 @@ public final class PlayerState {
         for (int i = 0; i < bars.length; i++) {
             bars[i] = new BarState(s.barList.get(i));
         }
-        design.invalidate();
+        design.reset();
         designIndex = -2;
         header = null;
         footer = null;
@@ -621,7 +636,7 @@ public final class PlayerState {
     }
 
     private void dropBoard() {
-        boardChoice.invalidate();
+        boardChoice.reset();
         boardIndex = -1;
         boardTitle = null;
         boardLines = new Element[0];

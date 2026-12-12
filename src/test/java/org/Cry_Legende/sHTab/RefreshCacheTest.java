@@ -143,6 +143,40 @@ class RefreshCacheTest {
     }
 
     @Test
+    void invalidatedElementForgetsItsDependencies() {
+        Settings s = s();
+        Values v = new Values(s.registry, s.animationCount, new FakeSource().set("%t_a%", "1").set("%t_b%", "1"), 0);
+        Element e = new Element();
+        pass(v, e, line(s, 0), 0);
+        e.invalidate();
+        Settings smaller = settings("""
+                scoreboard:
+                  enabled: true
+                  scoreboards:
+                    t:
+                      lines: ['%t_c%']
+                """);
+        Values other = new Values(smaller.registry, smaller.animationCount, new FakeSource().set("%t_c%", "x"), 0);
+        other.begin(10);
+        other.expire(e);
+        assertEquals(Long.MAX_VALUE, other.nextDue(e), "dépendances d'une autre configuration oubliées");
+        assertTrue(other.update(e, smaller.boards.getFirst().lines().getFirst().left()));
+        assertEquals("x", e.last());
+    }
+
+    @Test
+    void resetCountsAnIdenticalTextAsChanged() {
+        Settings s = s();
+        Values v = new Values(s.registry, s.animationCount, new FakeSource().set("%t_a%", "1").set("%t_b%", "1"), 0);
+        Element e = new Element();
+        pass(v, e, line(s, 0), 0);
+        e.invalidate();
+        assertFalse(pass(v, e, line(s, 0), 10), "invalidate : même texte, rien de changé");
+        e.reset();
+        assertTrue(pass(v, e, line(s, 0), 20), "reset : compté comme changé");
+    }
+
+    @Test
     void expireAllForcesNewReads() {
         Settings s = s();
         FakeSource src = new FakeSource().set("%t_a%", "1").set("%t_b%", "1");

@@ -14,7 +14,7 @@ public final class Stats {
     }
 
     /** Relevé sur une fenêtre de temps. */
-    public record Window(double seconds, long passes, long nanos, long evaluations, long[] packets) {
+    public record Window(double seconds, long passes, long nanos, long evaluations, long evaluationNanos, long[] packets) {
         public long packetTotal() {
             long n = 0;
             for (long p : packets) {
@@ -27,6 +27,7 @@ public final class Stats {
     private final LongAdder passes = new LongAdder();
     private final LongAdder nanos = new LongAdder();
     private final LongAdder evaluations = new LongAdder();
+    private final LongAdder evaluationNanos = new LongAdder();
     private final LongAdder[] packets = new LongAdder[Kind.values().length];
     private long since = System.nanoTime();
 
@@ -36,10 +37,11 @@ public final class Stats {
         }
     }
 
-    public void pass(long elapsedNanos, long evaluated) {
+    public void pass(long elapsedNanos, long evaluated, long evaluatedNanos) {
         passes.increment();
         nanos.add(elapsedNanos);
         evaluations.add(evaluated);
+        evaluationNanos.add(evaluatedNanos);
     }
 
     public void packet(Kind kind) {
@@ -58,7 +60,7 @@ public final class Stats {
             p[i] = packets[i].sumThenReset();
         }
         Window w = new Window((now - since) / 1e9, passes.sumThenReset(), nanos.sumThenReset(),
-                evaluations.sumThenReset(), p);
+                evaluations.sumThenReset(), evaluationNanos.sumThenReset(), p);
         since = now;
         return w;
     }

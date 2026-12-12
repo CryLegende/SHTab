@@ -68,7 +68,7 @@ Reprise : un fichier `reprise/playerdata.yml` (listes `scoreboard-off` et `bossb
 | `/shtab reload` | — | Relit `config.yml`, `groups.yml`, `animations.yml` et `messages.yml` ; tout s'applique sans redémarrage. Un fichier illisible ne change rien : le message donne le fichier et l'erreur. | `shtab.admin.reload` |
 | `/shtab scoreboard <on\|off\|toggle> [joueur] [-s]` | — | Affiche ou cache le tableau du joueur (`-s` : sans message au joueur). | `shtab.admin.scoreboard` |
 | `/shtab bossbar <on\|off\|toggle> [joueur] [-s]` | — | Affiche ou cache les barres de boss du joueur. | `shtab.admin.bossbar` |
-| `/shtab stats` | — | Coût depuis l'appel précédent : µs, paquets, passages et lectures de placeholder par joueur et par seconde, estimation pour 200 joueurs. | `shtab.admin.stats` |
+| `/shtab stats [placeholders]` | — | Coût depuis l'appel précédent : µs (dont la lecture des placeholders), paquets, passages et lectures de placeholder par joueur et par seconde, estimation pour 200 joueurs. Avec `placeholders` : les placeholders les plus coûteux (lectures, µs par lecture). | `shtab.admin.stats` |
 
 `/shtab` marche aussi depuis la console. Sans argument, il rappelle les sous-commandes que l'on a le droit d'utiliser.
 

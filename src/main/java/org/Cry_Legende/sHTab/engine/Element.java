@@ -23,9 +23,21 @@ public final class Element {
         return last;
     }
 
-    /** Le prochain passage le refait quoi qu'il arrive. */
+    /**
+     * Le prochain passage le refait quoi qu'il arrive (un texte identique compte toujours comme inchangé). Ses
+     * dépendances sont oubliées : elles seront relevées au rendu (elles peuvent venir d'une autre configuration).
+     */
     public void invalidate() {
         rendered = -1;
+        depCount = 0;
+        java.util.Arrays.fill(animations, 0, animationCount, null);
+        animationCount = 0;
+    }
+
+    /** Le prochain passage le refait et le compte comme changé, même identique (ce qu'il pilotait a été retiré). */
+    public void reset() {
+        invalidate();
+        last = null;
     }
 
     public boolean neverRendered() {

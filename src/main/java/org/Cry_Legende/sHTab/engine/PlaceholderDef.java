@@ -1,5 +1,7 @@
 package org.Cry_Legende.sHTab.engine;
 
+import java.util.concurrent.atomic.LongAdder;
+
 /**
  * Un placeholder connu de la configuration : son texte ({@code %x%}), d'où vient sa valeur, son intervalle de
  * rafraîchissement, s'il vaut la même chose pour tous les joueurs, ses remplacements de sortie.
@@ -32,6 +34,9 @@ public final class PlaceholderDef {
     public final long interval;
     public final boolean global;
     public final Replacements replacements;
+    /** Lectures de ce placeholder et leur durée (ns), pour {@code /shtab stats placeholders}. */
+    public final LongAdder reads = new LongAdder();
+    public final LongAdder readNanos = new LongAdder();
 
     PlaceholderDef(int id, String text, Kind kind, String identifier, String params, long interval, boolean global,
                    Replacements replacements) {

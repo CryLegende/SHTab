@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * {@code /shtab reload | scoreboard <on|off|toggle> [joueur] [-s] | bossbar <on|off|toggle> [joueur] [-s] | stats}.
+ * {@code /shtab reload | scoreboard <on|off|toggle> [joueur] [-s] | bossbar <on|off|toggle> [joueur] [-s] | stats [placeholders]}.
  * Tout marche depuis la console ; sans argument, rappelle les sous-commandes permises.
  */
 final class ShTabCommand implements TabExecutor {
@@ -54,7 +54,13 @@ final class ShTabCommand implements TabExecutor {
             }
             case "scoreboard" -> toggle(sender, args, Toggles.Feature.SCOREBOARD);
             case "bossbar" -> toggle(sender, args, Toggles.Feature.BOSSBAR);
-            default -> stats(sender);
+            default -> {
+                if (args.length >= 2 && args[1].equalsIgnoreCase("placeholders")) {
+                    placeholders(sender);
+                } else {
+                    stats(sender);
+                }
+            }
         }
         return true;
     }
@@ -135,6 +141,7 @@ final class ShTabCommand implements TabExecutor {
                 "legacy", String.valueOf(legacy),
                 "seconds", String.format(Locale.ROOT, "%.0f", w.seconds()),
                 "us", String.format(Locale.ROOT, "%.1f", w.nanos() / 1000.0 / perPlayerSecond),
+                "placeholders", String.format(Locale.ROOT, "%.1f", w.evaluationNanos() / 1000.0 / perPlayerSecond),
                 "us200", String.format(Locale.ROOT, "%.2f", w.nanos() / 1e6 / perPlayerSecond * 200 / 20),
                 "packets", String.format(Locale.ROOT, "%.2f", w.packetTotal() / perPlayerSecond),
                 "passes", String.format(Locale.ROOT, "%.2f", w.passes() / perPlayerSecond),
@@ -146,6 +153,31 @@ final class ShTabCommand implements TabExecutor {
                 "scoreboard", rate(p[Stats.Kind.SCOREBOARD.ordinal()], perPlayerSecond),
                 "bossbar", rate(p[Stats.Kind.BOSSBAR.ordinal()], perPlayerSecond),
                 "stripped", String.valueOf(plugin.strippedCount()));
+    }
+
+    /** Les placeholders qui coûtent le plus depuis l'appel précédent (lectures, µs par lecture, total). */
+    private void placeholders(CommandSender sender) {
+        Messages m = plugin.messages();
+        List<long[]> rows = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        for (org.Cry_Legende.sHTab.engine.PlaceholderDef d : plugin.settings().registry.defs()) {
+            long n = d.reads.sumThenReset();
+            long ns = d.readNanos.sumThenReset();
+            if (n > 0) {
+                rows.add(new long[]{ns, n, names.size()});
+                names.add(d.text);
+            }
+        }
+        rows.sort((a, b) -> Long.compare(b[0], a[0]));
+        m.send(sender, "stats-placeholders-header");
+        for (int i = 0; i < Math.min(12, rows.size()); i++) {
+            long[] r = rows.get(i);
+            m.send(sender, "stats-placeholders-line",
+                    "placeholder", names.get((int) r[2]),
+                    "reads", String.valueOf(r[1]),
+                    "each", String.format(Locale.ROOT, "%.1f", r[0] / 1000.0 / r[1]),
+                    "total", String.format(Locale.ROOT, "%.1f", r[0] / 1e6));
+        }
     }
 
     private static String rate(long n, double perPlayerSecond) {
@@ -164,6 +196,10 @@ final class ShTabCommand implements TabExecutor {
             return out;
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
+        if (sub.equals("stats") && args.length == 2 && allowed(sender, sub) && "placeholders".startsWith(args[1].toLowerCase(Locale.ROOT))) {
+            out.add("placeholders");
+            return out;
+        }
         if (!(sub.equals("scoreboard") || sub.equals("bossbar")) || !allowed(sender, sub)) {
             return out;
         }

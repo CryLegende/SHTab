@@ -30,6 +30,7 @@ public final class Values {
     private long pass;
     private int depth;
     private long evaluations;
+    private long evaluationNanos;
 
     private boolean collecting;
     private int stamp;
@@ -115,11 +116,16 @@ public final class Values {
     private String compute(PlaceholderDef d) {
         evaluations++;
         String raw;
+        long start = System.nanoTime();
         try {
             raw = source.resolve(d);
         } catch (RuntimeException | LinkageError e) {
             raw = null;
         }
+        long spent = System.nanoTime() - start;
+        evaluationNanos += spent;
+        d.reads.increment();
+        d.readNanos.add(spent);
         if (raw == null) {
             raw = d.text;
         }
@@ -283,6 +289,11 @@ public final class Values {
     /** Nombre de lectures faites depuis la création. */
     public long evaluations() {
         return evaluations;
+    }
+
+    /** Temps passé dans ces lectures (ns), placeholders des autres plugins compris. */
+    public long evaluationNanos() {
+        return evaluationNanos;
     }
 
     public Registry registry() {

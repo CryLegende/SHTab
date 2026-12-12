@@ -8,8 +8,9 @@
 #                                                    rien : le message donne le fichier et la ligne.
 #   /shtab scoreboard <on|off|toggle> [joueur] [-s]  affiche ou cache le tableau du joueur (-s : sans message)
 #   /shtab bossbar <on|off|toggle> [joueur] [-s]     affiche ou cache ses barres de boss
-#   /shtab stats                                     coût depuis l'appel précédent : µs et paquets par joueur et par
-#                                                    seconde, et ce que donneraient 200 joueurs
+#   /shtab stats [placeholders]                      coût depuis l'appel précédent : µs (dont lecture des placeholders)
+#                                                    et paquets par joueur et par seconde, ce que donneraient 200
+#                                                    joueurs ; placeholders : les plus coûteux, µs par lecture
 #
 # Permissions (op par défaut) : shtab.admin (tout), shtab.admin.reload, shtab.admin.scoreboard,
 #   shtab.admin.bossbar, shtab.admin.stats.
