@@ -247,6 +247,8 @@ public final class SettingsLoader {
         s.friendlyInvisibles = bool(t, "can-see-friendly-invisibles", false);
         boolean caseSensitive = bool(t, "case-sensitive-sorting", true);
         s.teamsDisabled = compiler.display(string(t, "disable-condition", null), "config.yml scoreboard-teams.disable-condition");
+        s.neverYieldTeams = t != null && t.containsKey("never-yield-to-teams")
+                ? strings(t, "never-yield-to-teams") : List.of("collideRule_");
         s.sorting = new ArrayList<>();
         Registry registry = compiler.registry();
         for (String type : strings(t, "sorting-types")) {

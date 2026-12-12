@@ -39,10 +39,11 @@ Prévu pour : **Opale · Lobby** (pas encore installé).
 
 ## Équipes et autres plugins
 
-- SHTab envoie ses équipes par paquets standard (création, mise à jour, retrait) et n'empêche jamais un autre plugin de ranger un joueur dans son équipe.
-- Un paquet d'un autre plugin qui retire un joueur d'une équipe où son client ne l'a pas (le serveur le fait au départ de chaque joueur quand les collisions entre joueurs sont coupées dans `paper-global.yml`) déconnecterait les clients 1.20.5 et plus : seuls ces pseudos-là en sont ôtés.
+- SHTab envoie ses équipes par paquets standard et n'empêche jamais un autre plugin de ranger un joueur dans son équipe (mini-jeu, `/team`…) : le joueur y reste chez chaque joueur qui le voit ainsi, les paquets de SHTab ne l'en sortent pas (pas de bataille, pas de clignotement). Dès qu'il en sort (retrait, équipe supprimée), il retrouve son équipe SHTab au tick suivant : tri de la liste et pseudo caché reviennent. Aucun réglage à faire dans l'autre plugin.
+- `never-yield-to-teams` : débuts de noms d'équipe dont SHTab reprend tout de suite ses joueurs (par défaut `collideRule_`, l'équipe que le serveur donne à chaque joueur quand les collisions entre joueurs sont coupées dans `paper-global.yml`).
+- Un paquet d'un autre plugin qui retire un joueur d'une équipe où son client ne l'a pas (le serveur le fait au départ de chaque joueur dans le cas ci-dessus) déconnecterait les clients 1.20.5 et plus : seuls ces pseudos-là en sont ôtés.
 - Quand le tableau d'un autre plugin prend le côté de l'écran puis s'en va, celui de SHTab revient.
-- **API** pour un plugin qui range des joueurs dans son équipe (mini-jeux) :
+- **API**, facultative, pour un plugin qui veut retirer l'équipe SHTab d'un joueur chez tout le monde :
 
 ```java
 SHTabAPI api = SHTabAPI.get();       // null si SHTab n'est pas activé

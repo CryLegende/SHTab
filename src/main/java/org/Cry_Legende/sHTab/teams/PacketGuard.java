@@ -16,61 +16,85 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
- * Regarde passer les paquets d'équipe et de tableau envoyés à chaque joueur (les nôtres et ceux des autres plugins),
- * sans jamais empêcher un autre plugin de ranger un joueur dans son équipe.
+ * Regarde passer les paquets d'équipe et de tableau envoyés à chaque joueur, les nôtres et ceux des autres plugins.
  * <ul>
- *   <li>Équipes : pour les pseudos qui ont une équipe SHTab, l'équipe où le client les voit est suivie. Un paquet qui
- *   retire un joueur d'une équipe où son client ne l'a pas (Paper retire chaque joueur de son équipe
- *   {@code collideRule_…} à son départ quand les collisions de joueurs sont coupées) déconnecte les clients 1.20.5 et
- *   plus : seuls ces pseudos-là sont ôtés du paquet, il n'aurait rien changé chez le client.</li>
+ *   <li>Équipes ({@link TeamView}) : un joueur qu'un autre plugin range dans son équipe y reste chez chaque joueur qui
+ *   le voit ainsi, nos paquets ne l'en sortent pas ; quand il en sort, il est remis dans son équipe SHTab au tick
+ *   suivant. Un retrait impossible (pseudo que le client n'a pas dans cette équipe) est ôté du paquet : il
+ *   déconnecterait les clients 1.20.5 et plus.</li>
  *   <li>Tableau : quand l'objectif d'un autre plugin prend la place du nôtre sur le côté de l'écran puis s'en va, le
  *   nôtre est réaffiché.</li>
  * </ul>
+ * Nos paquets se reconnaissent au nom de l'équipe : tous les noms d'équipe de joueur que SHTab a donnés, et les
+ * équipes des lignes du tableau des anciens clients.
  */
 public final class PacketGuard extends PacketListenerAbstract {
 
     /** Côté de l'écran ({@code sidebar}). */
     public static final int SIDEBAR = 1;
-
-    private static final String NONE = "";
+    /** Début du nom des équipes qui portent les lignes du tableau des anciens clients. */
+    public static final String LINE_TEAMS = "shtab_l";
 
     private static final class Viewer {
-        final Map<String, String> teams = new ConcurrentHashMap<>();
+        final TeamView teams = new TeamView();
         volatile String foreignSidebar;
         volatile Runnable redisplay;
     }
 
     private final Set<String> managed = ConcurrentHashMap.newKeySet();
+    private final Set<String> own = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Viewer> viewers = new ConcurrentHashMap<>();
     private final String objective;
     private final Consumer<String> stripLog;
+    private final BiConsumer<UUID, String> released;
+    private volatile List<String> neverYield = List.of();
 
     /**
      * @param objective nom de notre objectif de tableau
-     * @param stripLog  reçoit une ligne à chaque pseudo ôté d'un paquet (diagnostic)
+     * @param stripLog  reçoit une ligne à chaque retrait impossible ôté d'un paquet (diagnostic)
+     * @param released  (joueur qui voit, pseudo) : le pseudo est sorti de l'équipe d'un autre plugin chez ce joueur,
+     *                  à remettre dans son équipe SHTab (appelé depuis le fil réseau)
      */
-    public PacketGuard(String objective, Consumer<String> stripLog) {
+    public PacketGuard(String objective, Consumer<String> stripLog, BiConsumer<UUID, String> released) {
         super(PacketListenerPriority.HIGHEST);
         this.objective = objective;
         this.stripLog = stripLog;
+        this.released = released;
+    }
+
+    /** Débuts de noms d'équipe auxquelles SHTab ne laisse pas ses joueurs. */
+    public void neverYield(List<String> prefixes) {
+        neverYield = List.copyOf(prefixes);
     }
 
     void manage(String name) {
         managed.add(name);
     }
 
+    /** Nom d'équipe donné par SHTab : ses paquets sont les nôtres (gardé jusqu'à l'arrêt). */
+    void own(String team) {
+        own.add(team);
+    }
+
     void unmanage(String name) {
         managed.remove(name);
         for (Viewer v : viewers.values()) {
-            v.teams.remove(name);
+            v.teams.forget(name);
         }
     }
 
     void forget(UUID viewer) {
         viewers.remove(viewer);
+    }
+
+    /** Équipe d'un autre plugin qui tient ce pseudo chez ce joueur, ou null (diagnostic). */
+    public String heldBy(UUID viewer, String name) {
+        Viewer v = viewers.get(viewer);
+        return v == null ? null : v.teams.heldBy(name);
     }
 
     /** Notre tableau est affiché (action pour le réafficher) ou retiré (null) chez ce joueur. */
@@ -80,6 +104,19 @@ public final class PacketGuard extends PacketListenerAbstract {
         if (redisplay == null) {
             v.foreignSidebar = null;
         }
+    }
+
+    boolean isOwn(String team) {
+        return own.contains(team) || team.startsWith(LINE_TEAMS);
+    }
+
+    boolean yields(String team) {
+        for (String prefix : neverYield) {
+            if (team.startsWith(prefix)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override
@@ -96,7 +133,7 @@ public final class PacketGuard extends PacketListenerAbstract {
         try {
             if (type == PacketType.Play.Server.TEAMS) {
                 if (!managed.isEmpty()) {
-                    teams(event, viewers.computeIfAbsent(id, k -> new Viewer()));
+                    teams(event, id, viewers.computeIfAbsent(id, k -> new Viewer()));
                 }
             } else {
                 Viewer v = viewers.get(id);
@@ -109,54 +146,49 @@ public final class PacketGuard extends PacketListenerAbstract {
         }
     }
 
-    private void teams(PacketSendEvent event, Viewer v) {
+    private void teams(PacketSendEvent event, UUID viewer, Viewer v) {
         WrapperPlayServerTeams packet = new WrapperPlayServerTeams(event);
         String team = packet.getTeamName();
         WrapperPlayServerTeams.TeamMode mode = packet.getTeamMode();
+        TeamView.Outcome outcome;
         switch (mode) {
             case CREATE, ADD_ENTITIES -> {
                 Collection<String> players = packet.getPlayers();
-                if (players != null) {
-                    for (String name : players) {
-                        if (managed.contains(name)) {
-                            v.teams.put(name, team);
-                        }
-                    }
+                if (players == null || players.isEmpty()) {
+                    return;
                 }
+                outcome = v.teams.add(team, isOwn(team), yields(team), players, managed::contains);
             }
-            case REMOVE -> v.teams.replaceAll((name, t) -> t.equals(team) ? NONE : t);
             case REMOVE_ENTITIES -> {
                 Collection<String> players = packet.getPlayers();
                 if (players == null || players.isEmpty()) {
                     return;
                 }
-                List<String> kept = new ArrayList<>(players.size());
-                boolean stripped = false;
-                for (String name : players) {
-                    String current = managed.contains(name) ? v.teams.get(name) : null;
-                    if (current != null && !current.equals(team)) {
-                        stripped = true;
-                        stripLog.accept(name + " out of " + team + " (client has it in "
-                                + (current.isEmpty() ? "no team" : current) + ")");
-                        continue;
-                    }
-                    kept.add(name);
-                    if (current != null) {
-                        v.teams.put(name, NONE);
-                    }
-                }
-                if (!stripped) {
-                    return;
-                }
-                if (kept.isEmpty()) {
-                    event.setCancelled(true);
-                } else {
-                    packet.setPlayers(kept);
-                    event.markForReEncode(true);
+                outcome = v.teams.remove(team, players, managed::contains);
+                for (String name : outcome.drop()) {
+                    stripLog.accept(name + " out of " + team);
                 }
             }
+            case REMOVE -> outcome = new TeamView.Outcome(List.of(), v.teams.disband(team));
             default -> {
+                return;
             }
+        }
+        if (outcome.nothing()) {
+            return;
+        }
+        if (!outcome.drop().isEmpty()) {
+            List<String> kept = new ArrayList<>(packet.getPlayers());
+            kept.removeAll(outcome.drop());
+            if (kept.isEmpty() && mode != WrapperPlayServerTeams.TeamMode.CREATE) {
+                event.setCancelled(true);
+            } else {
+                packet.setPlayers(kept);
+                event.markForReEncode(true);
+            }
+        }
+        for (String name : outcome.released()) {
+            released.accept(viewer, name);
         }
     }
 

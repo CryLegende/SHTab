@@ -64,6 +64,9 @@ tablist-name-formatting:
 # tagsuffix de groups.yml ; couleur de l'équipe (contour lumineux) : dernière couleur du préfixe.
 # invisible-nametags : pseudo au-dessus de la tête jamais affiché ; enable-collision : false, les joueurs ne se
 # poussent pas. disable-condition : vraie, le joueur n'a pas d'équipe.
+# Un joueur qu'un autre plugin range dans son équipe (mini-jeu, /team) y reste chez chaque joueur qui le voit ainsi,
+# et retrouve son équipe SHTab dès qu'il en sort ; never-yield-to-teams : débuts de noms d'équipe dont SHTab reprend
+# tout de suite ses joueurs (collideRule_ : équipe du serveur quand les collisions entre joueurs sont coupées).
 scoreboard-teams:
   enabled: true
   invisible-nametags: false
@@ -74,6 +77,8 @@ scoreboard-teams:
   - PLACEHOLDER_A_TO_Z:%player%
   can-see-friendly-invisibles: false
   disable-condition: ''
+  never-yield-to-teams:
+  - collideRule_
 
 # Barres de boss, chacune affichée tant que sa display-condition est vraie. style : PROGRESS, NOTCHED_6, NOTCHED_10,
 # NOTCHED_12, NOTCHED_20 ; color : PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE ; progress : 0 à 100. Les trois

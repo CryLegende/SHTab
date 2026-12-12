@@ -200,7 +200,7 @@ class RealFilesTest {
             String text = read(dir(server).resolve("config.yml"));
             FusionYaml.Resultat r = FusionYaml.completer(text, jar, List.of(SettingsLoader.CONTENT));
             assertNull(r.erreur, server);
-            assertEquals(List.of("global-placeholders"), r.ajouts, server);
+            assertEquals(List.of("scoreboard-teams.never-yield-to-teams", "global-placeholders"), r.ajouts, server);
             List<String> before = List.of(text.split("\\R", -1));
             List<String> after = List.of(r.texte.split("\\R", -1));
             int i = 0;
@@ -208,7 +208,9 @@ class RealFilesTest {
                 if (i < before.size() && line.equals(before.get(i))) {
                     i++;
                 } else {
-                    assertTrue(line.isBlank() || line.startsWith("#") || line.equals("global-placeholders: []"),
+                    String t = line.strip();
+                    assertTrue(t.isEmpty() || t.startsWith("#") || t.equals("global-placeholders: []")
+                                    || t.equals("never-yield-to-teams:") || t.equals("- collideRule_"),
                             server + " : ligne ajoutée inattendue « " + line + " »");
                 }
             }

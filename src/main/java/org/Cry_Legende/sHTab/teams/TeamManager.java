@@ -22,8 +22,9 @@ import java.util.UUID;
  * lettre qui la rend unique ({@code 0Cry_LegendeA}), préfixe et suffixe, couleur (contour lumineux), pseudo au-dessus
  * de la tête et collision selon la configuration.
  * <p>
- * Seuls des paquets de création, de mise à jour et de retrait d'équipe sont envoyés : jamais d'ajout ou de retrait de
- * membre seul, et rien n'empêche un autre plugin de ranger un joueur dans son équipe. Un joueur mis en pause
+ * Paquets envoyés : création, mise à jour et retrait d'équipe, et le retour d'un joueur dans son équipe
+ * ({@link #rejoin}) ; jamais de retrait de membre seul. Rien n'empêche un autre plugin de ranger un joueur dans son
+ * équipe : il y reste chez ceux qui le voient ainsi ({@link PacketGuard}) et revient ensuite. Un joueur mis en pause
  * ({@link #pause}) voit son équipe retirée chez tout le monde et plus jamais renvoyée jusqu'à {@link #resume}.
  * Tout passe sous un seul verrou : l'ordre des paquets reste le même chez chacun, quel que soit le fil appelant.
  */
@@ -238,6 +239,36 @@ public final class TeamManager {
         }
     }
 
+    /**
+     * Le joueur {@code name} est sorti de l'équipe d'un autre plugin chez ce joueur qui voit : il revient dans son équipe
+     * SHTab (rien s'il n'en a pas en ce moment, ou si le paquet est ôté parce qu'une autre équipe le tient déjà).
+     */
+    public void rejoin(UUID viewerId, String name) {
+        synchronized (lock) {
+            Viewer v = viewers.get(viewerId);
+            if (v == null) {
+                return;
+            }
+            Subject s = null;
+            for (Subject x : subjects.values()) {
+                if (x.name.equals(name)) {
+                    s = x;
+                    break;
+                }
+            }
+            if (s == null || !s.visible()) {
+                return;
+            }
+            if (v.known.contains(s.team)) {
+                send(v, new WrapperPlayServerTeams(s.team, WrapperPlayServerTeams.TeamMode.ADD_ENTITIES,
+                        Optional.empty(), List.of(s.name)));
+            } else {
+                send(v, create(s));
+                v.known.add(s.team);
+            }
+        }
+    }
+
     /** Nom d'équipe actuel du joueur (null : aucun), pour le diagnostic. */
     public String teamOf(Player player) {
         synchronized (lock) {
@@ -256,12 +287,14 @@ public final class TeamManager {
         for (char c = 'A'; c <= 'Z'; c++) {
             String name = base + c;
             if (taken.add(name)) {
+                guard.own(name);
                 return name;
             }
         }
         for (int i = 0; ; i++) {
             String name = base.substring(0, Math.min(base.length(), 12)) + i;
             if (taken.add(name)) {
+                guard.own(name);
                 return name;
             }
         }

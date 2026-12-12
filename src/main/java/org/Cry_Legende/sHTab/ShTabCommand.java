@@ -152,7 +152,8 @@ final class ShTabCommand implements TabExecutor {
                 "teams", rate(p[Stats.Kind.TEAM.ordinal()], perPlayerSecond),
                 "scoreboard", rate(p[Stats.Kind.SCOREBOARD.ordinal()], perPlayerSecond),
                 "bossbar", rate(p[Stats.Kind.BOSSBAR.ordinal()], perPlayerSecond),
-                "stripped", String.valueOf(plugin.strippedCount()));
+                "stripped", String.valueOf(plugin.strippedCount()),
+                "rejoined", String.valueOf(plugin.rejoinedCount()));
     }
 
     /** Les placeholders qui coûtent le plus depuis l'appel précédent (lectures, µs par lecture, total). */

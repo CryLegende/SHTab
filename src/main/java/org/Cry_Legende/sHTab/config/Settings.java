@@ -93,6 +93,8 @@ public final class Settings {
     public boolean friendlyInvisibles;
     public Condition teamsDisabled;
     public List<Sorting> sorting;
+    /** Débuts de noms d'équipe d'autres plugins auxquelles SHTab ne laisse pas ses joueurs. */
+    public List<String> neverYieldTeams;
 
     public boolean bars;
     public boolean barsRemembered;

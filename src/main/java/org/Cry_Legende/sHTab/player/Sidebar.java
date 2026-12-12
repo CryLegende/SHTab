@@ -174,7 +174,7 @@ final class Sidebar {
     }
 
     private static String team(int i) {
-        return "shtab_l" + i;
+        return PacketGuard.LINE_TEAMS + i;
     }
 
     private void send(PacketWrapper<?> packet) {

@@ -73,6 +73,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
     private final Map<UUID, PlayerState> states = new ConcurrentHashMap<>();
     private final AtomicInteger slots = new AtomicInteger();
     private final AtomicLong stripped = new AtomicLong();
+    private final AtomicLong rejoined = new AtomicLong();
     private ScheduledTask ticker;
     private ShTabExpansion expansion;
     private AutoCloseable permissionEvents;
@@ -103,7 +104,8 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
         }
         logWarnings(settings);
 
-        guard = new PacketGuard(PlayerState.OBJECTIVE, line -> stripped.incrementAndGet());
+        guard = new PacketGuard(PlayerState.OBJECTIVE, line -> stripped.incrementAndGet(), this::released);
+        guard.neverYield(settings.neverYieldTeams);
         PacketEvents.getAPI().getEventManager().registerListener(guard);
         teams = new TeamManager(guard, stats, options(settings));
 
@@ -298,6 +300,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
         settings = next;
         messages = nextMessages;
         teams.options(options(next));
+        guard.neverYield(next.neverYieldTeams);
         if (teamsBefore && !next.teams) {
             teams.clear(true);
         }
@@ -418,6 +421,26 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
             s.scheduled = false;
             stats.pass(System.nanoTime() - start, s.lastEvaluations(), s.lastEvaluationNanos());
         }
+    }
+
+    /**
+     * Un autre plugin a sorti ce joueur de son équipe chez ce joueur qui voit (fil réseau) : retour dans son équipe
+     * SHTab au tick suivant.
+     */
+    private void released(UUID viewer, String name) {
+        rejoined.incrementAndGet();
+        if (!isEnabled()) {
+            return;
+        }
+        try {
+            Bukkit.getGlobalRegionScheduler().runDelayed(this, t -> teams.rejoin(viewer, name), 1);
+        } catch (RuntimeException ignored) {
+            // plugin en cours d'arrêt
+        }
+    }
+
+    long rejoinedCount() {
+        return rejoined.get();
     }
 
     Collection<PlayerState> states() {
