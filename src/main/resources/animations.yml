@@ -1,0 +1,11 @@
+# Animations : %animation:<nom>% dans un texte. Les images (texts) se suivent toutes les change-interval millisecondes.
+couleurs:
+  change-interval: 4000
+  texts:
+  - BLUE
+  - PURPLE
+site:
+  change-interval: 3000
+  texts:
+  - '&6* &7Site &fmonserveur.fr &6*'
+  - '&6* &7Discord &fdiscord.monserveur.fr &6*'

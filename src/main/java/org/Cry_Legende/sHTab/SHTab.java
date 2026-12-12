@@ -1,0 +1,466 @@
+package org.Cry_Legende.sHTab;
+
+import com.github.retrooper.packetevents.PacketEvents;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import org.Cry_Legende.sHTab.api.SHTabAPI;
+import org.Cry_Legende.sHTab.config.FichierConfig;
+import org.Cry_Legende.sHTab.config.FusionYaml;
+import org.Cry_Legende.sHTab.config.Settings;
+import org.Cry_Legende.sHTab.config.SettingsLoader;
+import org.Cry_Legende.sHTab.config.Yml;
+import org.Cry_Legende.sHTab.data.Toggles;
+import org.Cry_Legende.sHTab.hooks.Hooks;
+import org.Cry_Legende.sHTab.hooks.ShTabExpansion;
+import org.Cry_Legende.sHTab.player.Host;
+import org.Cry_Legende.sHTab.player.PlayerState;
+import org.Cry_Legende.sHTab.teams.PacketGuard;
+import org.Cry_Legende.sHTab.teams.TeamManager;
+import org.bukkit.Bukkit;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.permissions.Permission;
+import org.bukkit.plugin.PluginManager;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * Liste des joueurs (en-tête, pied, noms, tri par équipes), tableau sur le côté de l'écran et barres de boss.
+ * <p>
+ * Une tâche par tick regarde quels joueurs ont un texte qui peut avoir changé (fin d'intervalle d'un placeholder,
+ * image suivante d'une animation) et lance pour eux un passage sur leur propre fil. Rien n'est fait pour un joueur dont
+ * rien ne peut changer.
+ */
+public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI {
+
+    /** Erreur de lecture d'un fichier : le fichier et la raison (ligne et colonne pour le YAML). */
+    static final class ConfigError extends Exception {
+        final String file;
+
+        ConfigError(String file, String message) {
+            super(message);
+            this.file = file;
+        }
+    }
+
+    private volatile Settings settings;
+    private volatile Messages messages;
+    private Hooks hooks;
+    private Stats stats;
+    private PacketGuard guard;
+    private TeamManager teams;
+    private Toggles toggles;
+    private final Map<UUID, PlayerState> states = new ConcurrentHashMap<>();
+    private final AtomicInteger slots = new AtomicInteger();
+    private final AtomicLong stripped = new AtomicLong();
+    private ScheduledTask ticker;
+    private ShTabExpansion expansion;
+    private volatile long lastPassError;
+
+    @Override
+    public void onEnable() {
+        // Chargement à chaud : les permissions du plugin.yml ne sont pas enregistrées d'elles-mêmes
+        PluginManager pm = getServer().getPluginManager();
+        for (Permission p : getPluginMeta().getPermissions()) {
+            if (pm.getPermission(p.getName()) == null) {
+                pm.addPermission(p);
+            }
+        }
+        stats = new Stats();
+        hooks = new Hooks();
+        try {
+            settings = loadSettings();
+        } catch (ConfigError e) {
+            getLogger().severe(e.file + " unreadable, nothing shown until it is fixed and /shtab reload is run: " + e.getMessage());
+            settings = SettingsLoader.load(Map.of(), Map.of(), Map.of());
+        }
+        try {
+            messages = loadMessages();
+        } catch (ConfigError e) {
+            getLogger().severe(e.file + " unreadable, jar texts used: " + e.getMessage());
+            messages = new Messages(jarYaml("messages.yml"));
+        }
+        logWarnings(settings);
+
+        guard = new PacketGuard(PlayerState.OBJECTIVE, line -> stripped.incrementAndGet());
+        PacketEvents.getAPI().getEventManager().registerListener(guard);
+        teams = new TeamManager(guard, stats, options(settings));
+
+        toggles = new Toggles(getDataFolder(), getLogger());
+        toggles.load();
+        int imported = toggles.importOnce(getDataFolder());
+        if (imported >= 0) {
+            getLogger().info("reprise/playerdata.yml imported: " + imported + " choice(s), file renamed playerdata.yml.importe");
+        }
+
+        SHTabAPI.Holder.set(this);
+        pm.registerEvents(this, this);
+        PluginCommand command = getCommand("shtab");
+        if (command != null) {
+            ShTabCommand executor = new ShTabCommand(this);
+            command.setExecutor(executor);
+            command.setTabCompleter(executor);
+        }
+        if (hooks.placeholderApi()) {
+            expansion = new ShTabExpansion(getPluginMeta().getVersion(), this::visible);
+            expansion.register();
+        }
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            join(p);
+        }
+        ticker = Bukkit.getGlobalRegionScheduler().runAtFixedRate(this, t -> tick(), 1, 1);
+    }
+
+    @Override
+    public void onDisable() {
+        if (ticker != null) {
+            ticker.cancel();
+        }
+        SHTabAPI.Holder.set(null);
+        boolean stopping = Bukkit.isStopping();
+        for (PlayerState s : states.values()) {
+            s.dead = true;
+            if (!stopping) {
+                try {
+                    s.clear();
+                } catch (RuntimeException ignored) {
+                    // joueur en train de partir
+                }
+            }
+        }
+        if (teams != null) {
+            teams.clear(!stopping);
+        }
+        states.clear();
+        if (guard != null) {
+            PacketEvents.getAPI().getEventManager().unregisterListener(guard);
+        }
+        if (expansion != null) {
+            expansion.unregister();
+        }
+        if (toggles != null) {
+            toggles.save();
+        }
+    }
+
+    // ------------------------------------------------------------------ fichiers
+
+    private Settings loadSettings() throws ConfigError {
+        Map<String, Object> config = parse("config.yml", completed("config.yml", SettingsLoader.CONTENT));
+        Map<String, Object> groups = parse("groups.yml", read("groups.yml"));
+        Map<String, Object> animations = parse("animations.yml", read("animations.yml"));
+        return SettingsLoader.load(config, groups, animations);
+    }
+
+    private Messages loadMessages() throws ConfigError {
+        try {
+            return new Messages(FichierConfig.charger(this, "messages.yml"));
+        } catch (IOException | InvalidConfigurationException e) {
+            throw new ConfigError("messages.yml", e.getMessage());
+        }
+    }
+
+    private static Map<String, Object> parse(String name, String text) throws ConfigError {
+        try {
+            return Yml.parse(text);
+        } catch (RuntimeException e) {
+            throw new ConfigError(name, String.valueOf(e.getMessage()).replace('\n', ' '));
+        }
+    }
+
+    /** Texte du fichier du serveur (créé depuis le jar s'il manque). */
+    private String read(String name) throws ConfigError {
+        File file = new File(getDataFolder(), name);
+        if (!file.exists() && getResource(name) != null) {
+            saveResource(name, false);
+        }
+        try {
+            return file.exists() ? Files.readString(file.toPath(), StandardCharsets.UTF_8) : "";
+        } catch (IOException e) {
+            throw new ConfigError(name, e.getMessage());
+        }
+    }
+
+    /**
+     * Texte du fichier du serveur, complété des options nouvelles du jar (rien d'autre n'est touché : valeurs,
+     * commentaires, marqueurs). Le fichier n'est réécrit que s'il y a quelque chose à ajouter.
+     */
+    private String completed(String name, String... content) throws ConfigError {
+        String text = read(name);
+        parse(name, text);
+        String jar = jarText(name);
+        if (jar == null) {
+            return text;
+        }
+        FusionYaml.Resultat r = FusionYaml.completer(text, jar, List.of(content));
+        if (r.erreur != null) {
+            getLogger().warning(name + ": new options not added (" + r.erreur + "), their jar values apply");
+            return text;
+        }
+        if (r.ajouts.isEmpty()) {
+            return text;
+        }
+        try {
+            Files.writeString(new File(getDataFolder(), name).toPath(), r.texte, StandardCharsets.UTF_8,
+                    StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+            getLogger().info(name + ": " + r.ajouts.size() + " new option(s) added: " + String.join(", ", r.ajouts));
+            return r.texte;
+        } catch (IOException e) {
+            getLogger().warning(name + ": not writable (" + e.getMessage() + "), jar values apply to the new options");
+            return text;
+        }
+    }
+
+    private String jarText(String name) {
+        try (InputStream in = getResource(name)) {
+            return in == null ? null : new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private YamlConfiguration jarYaml(String name) {
+        YamlConfiguration y = new YamlConfiguration();
+        String text = jarText(name);
+        if (text != null) {
+            try {
+                y.loadFromString(text);
+            } catch (InvalidConfigurationException ignored) {
+                // fichier du jar toujours valide
+            }
+        }
+        return y;
+    }
+
+    private void logWarnings(Settings s) {
+        for (String w : s.warnings) {
+            getLogger().warning(w);
+        }
+    }
+
+    private static TeamManager.Options options(Settings s) {
+        return new TeamManager.Options(s.invisibleNametags, s.collision, s.friendlyInvisibles);
+    }
+
+    /**
+     * Relit tous les fichiers ; à la moindre erreur l'ancienne configuration reste. Rend null si tout va bien, sinon
+     * le fichier fautif et la raison.
+     */
+    String[] reload() {
+        Settings next;
+        Messages nextMessages;
+        try {
+            next = loadSettings();
+            nextMessages = loadMessages();
+        } catch (ConfigError e) {
+            getLogger().severe("Reload cancelled, " + e.file + " unreadable (the previous configuration stays): " + e.getMessage());
+            return new String[]{e.file, e.getMessage()};
+        }
+        boolean teamsBefore = settings.teams;
+        settings = next;
+        messages = nextMessages;
+        teams.options(options(next));
+        if (teamsBefore && !next.teams) {
+            teams.clear(true);
+        }
+        logWarnings(next);
+        for (PlayerState s : states.values()) {
+            s.refreshAll();
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ joueurs
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent e) {
+        join(e.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuit(PlayerQuitEvent e) {
+        UUID id = e.getPlayer().getUniqueId();
+        PlayerState s = states.remove(id);
+        if (s != null) {
+            s.dead = true;
+        }
+        // Un tick plus tard : après les retraits d'équipe que le serveur fait au départ
+        Bukkit.getGlobalRegionScheduler().runDelayed(this, t -> {
+            if (!states.containsKey(id)) {
+                teams.quit(id);
+            }
+        }, 1);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onWorld(PlayerChangedWorldEvent e) {
+        PlayerState s = states.get(e.getPlayer().getUniqueId());
+        if (s != null) {
+            s.refreshAll();
+        }
+    }
+
+    private void join(Player p) {
+        Settings s = settings;
+        UUID id = p.getUniqueId();
+        boolean scoreboard = choice(Toggles.Feature.SCOREBOARD, p, s.scoreboardRemembered, s.scoreboardHiddenByDefault);
+        boolean bossbar = choice(Toggles.Feature.BOSSBAR, p, s.barsRemembered, s.barsHiddenByDefault);
+        states.put(id, new PlayerState(this, p, slots.getAndIncrement(), hooks.protocol(p), scoreboard, bossbar));
+    }
+
+    private boolean choice(Toggles.Feature f, Player p, boolean remembered, boolean hiddenByDefault) {
+        return remembered ? toggles.visible(f, p.getUniqueId(), p.getName(), hiddenByDefault) : !hiddenByDefault;
+    }
+
+    /** Choix du joueur pour « scoreboard » ou « bossbar » (placeholders). */
+    boolean visible(UUID id, String feature) {
+        PlayerState s = states.get(id);
+        boolean scoreboard = feature.equals("scoreboard");
+        if (s != null) {
+            return scoreboard ? s.scoreboardOn() : s.bossbarOn();
+        }
+        Settings set = settings;
+        return toggles.visible(scoreboard ? Toggles.Feature.SCOREBOARD : Toggles.Feature.BOSSBAR, id, null,
+                scoreboard ? set.scoreboardHiddenByDefault : set.barsHiddenByDefault);
+    }
+
+    /** Bascule d'un joueur connecté ; rend le nouvel état. */
+    boolean toggle(Player p, Toggles.Feature f, Boolean wanted) {
+        PlayerState s = states.get(p.getUniqueId());
+        if (s == null) {
+            return false;
+        }
+        Settings set = settings;
+        boolean scoreboard = f == Toggles.Feature.SCOREBOARD;
+        boolean now = scoreboard ? s.scoreboardOn() : s.bossbarOn();
+        boolean next = wanted == null ? !now : wanted;
+        if (scoreboard) {
+            s.scoreboard(next);
+        } else {
+            s.bossbar(next);
+        }
+        if (scoreboard ? set.scoreboardRemembered : set.barsRemembered) {
+            toggles.set(f, p.getUniqueId(), next, scoreboard ? set.scoreboardHiddenByDefault : set.barsHiddenByDefault);
+        }
+        return next;
+    }
+
+    /** Une fois par tick : un passage pour chaque joueur dont un texte peut avoir changé, sur son fil. */
+    private void tick() {
+        long now = System.currentTimeMillis();
+        for (PlayerState s : states.values()) {
+            if (s.scheduled || s.dead || now < s.nextDue) {
+                continue;
+            }
+            s.scheduled = true;
+            ScheduledTask task;
+            try {
+                task = s.player.getScheduler().run(this, t -> runPass(s), () -> s.scheduled = false);
+            } catch (RuntimeException e) {
+                task = null;
+            }
+            if (task == null) {
+                s.scheduled = false;
+            }
+        }
+    }
+
+    private void runPass(PlayerState s) {
+        long start = System.nanoTime();
+        long evaluated = 0;
+        try {
+            evaluated = s.pass();
+        } catch (RuntimeException | LinkageError e) {
+            s.nextDue = System.currentTimeMillis() + 1000;
+            long now = System.currentTimeMillis();
+            if (now - lastPassError > 60_000) {
+                lastPassError = now;
+                getLogger().log(java.util.logging.Level.WARNING, "Update of " + s.player.getName() + " failed", e);
+            }
+        } finally {
+            s.scheduled = false;
+            stats.pass(System.nanoTime() - start, evaluated);
+        }
+    }
+
+    Collection<PlayerState> states() {
+        return states.values();
+    }
+
+    long strippedCount() {
+        return stripped.get();
+    }
+
+    Messages messages() {
+        return messages;
+    }
+
+    // ------------------------------------------------------------------ Host
+
+    @Override
+    public Settings settings() {
+        return settings;
+    }
+
+    @Override
+    public TeamManager teams() {
+        return teams;
+    }
+
+    @Override
+    public PacketGuard guard() {
+        return guard;
+    }
+
+    @Override
+    public Stats stats() {
+        return stats;
+    }
+
+    @Override
+    public Hooks hooks() {
+        return hooks;
+    }
+
+    @Override
+    public java.util.logging.Logger logger() {
+        return getLogger();
+    }
+
+    // ------------------------------------------------------------------ API
+
+    @Override
+    public void pauseTeams(Player player) {
+        teams.pause(player);
+    }
+
+    @Override
+    public void resumeTeams(Player player) {
+        teams.resume(player);
+    }
+
+    @Override
+    public boolean isTeamsPaused(Player player) {
+        return teams.paused(player);
+    }
+}

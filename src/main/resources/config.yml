@@ -1,0 +1,150 @@
+# ====================================================================================================================
+# SHTab : liste des joueurs (en-tête, pied, nom de chaque joueur, tri par équipes), tableau sur le côté de l'écran et
+# barres de boss, propres à chaque joueur, avec placeholders, animations et conditions.
+#
+# Commandes (toutes utilisables depuis la console) :
+#   /shtab reload                                    relit config.yml, groups.yml, animations.yml et messages.yml ;
+#                                                    tout s'applique sans redémarrage. Un fichier illisible ne change
+#                                                    rien : le message donne le fichier et la ligne.
+#   /shtab scoreboard <on|off|toggle> [joueur] [-s]  affiche ou cache le tableau du joueur (-s : sans message)
+#   /shtab bossbar <on|off|toggle> [joueur] [-s]     affiche ou cache ses barres de boss
+#   /shtab stats                                     coût depuis l'appel précédent : µs et paquets par joueur et par
+#                                                    seconde, et ce que donneraient 200 joueurs
+#
+# Permissions (op par défaut) : shtab.admin (tout), shtab.admin.reload, shtab.admin.scoreboard,
+#   shtab.admin.bossbar, shtab.admin.stats.
+#
+# Placeholders fournis (PlaceholderAPI) : %shtab_scoreboard_visible% et %shtab_bossbar_visible% (Enabled ou Disabled,
+# selon le choix du joueur).
+#
+# Dans les textes :
+#   - placeholders PlaceholderAPI (%identifiant_paramètres%) et internes : %player%, %world%, %health%, %online%
+#     (joueurs connectés hors vanish), %vault-prefix% (préfixe LuckPerms ou Vault), %group% (groupe principal),
+#     %animation:<nom>% (animations.yml), %condition:<nom>% (section conditions). Une valeur rendue qui contient un %
+#     n'est jamais relue comme un placeholder.
+#   - couleurs : &a, &l…, &#RRGGBB, #RRGGBB, dégradé <#RRGGBB>texte</#RRGGBB> (couleur de début, couleur de fin),
+#     MiniMessage (<gradient:#a:#b>, <bold>…) avec components.minimessage-support.
+#   - tableau : « gauche||droite » met le texte de droite à la place du score (clients 1.20.3 et plus ; les clients plus
+#     anciens voient « gauche droite » et les chiffres rouges du jeu).
+#
+# Conditions (display-condition, disable-condition, section conditions) : tests séparés par ; (tous vrais), ou le nom
+# d'une condition de la section conditions. Tests : permission:<nœud>, nombres >= <= > <, textes = !=, contient <-,
+# commence par |-, finit par -|. Un côté qui n'est pas un nombre vaut 0.
+#
+# Chaque valeur n'est relue qu'à la fin de son intervalle et seulement si un texte affiché s'en sert ; un paquet ne
+# part que si le texte rendu change.
+# ====================================================================================================================
+
+# En-tête et pied de la liste des joueurs : le premier design dont la display-condition est vraie (sans condition :
+# toujours vraie). header et footer : une ligne par élément.
+header-footer:
+  enabled: true
+  designs:
+    default:
+      display-condition: ''
+      header:
+      - '&8&m                         '
+      - '<#F48854>&lMon serveur</#FDFA8C>'
+      - '&8&m                         '
+      footer:
+      - ''
+      - '&f%online% &7joueurs en ligne'
+      - '%animation:site%'
+
+# Nom de chaque joueur dans la liste : tabprefix + customtabname + tabsuffix de groups.yml.
+# disable-condition : vraie, le nom reste celui du jeu.
+tablist-name-formatting:
+  enabled: true
+  disable-condition: ''
+
+# Une équipe par joueur, envoyée à chaque joueur : son nom fixe l'ordre de la liste (le premier type de tri d'abord).
+# Types de tri : GROUPS:a,b,c (rang du groupe principal ; a|b : même rang), PERMISSIONS:n1,n2 (première permission
+# tenue), PLACEHOLDER_A_TO_Z:%x% (valeur dans l'ordre alphabétique). Préfixe et suffixe de l'équipe : tagprefix et
+# tagsuffix de groups.yml ; couleur de l'équipe (contour lumineux) : dernière couleur du préfixe.
+# invisible-nametags : pseudo au-dessus de la tête jamais affiché ; enable-collision : false, les joueurs ne se
+# poussent pas. disable-condition : vraie, le joueur n'a pas d'équipe.
+scoreboard-teams:
+  enabled: true
+  invisible-nametags: false
+  enable-collision: true
+  case-sensitive-sorting: true
+  sorting-types:
+  - GROUPS:admin,moderateur,default
+  - PLACEHOLDER_A_TO_Z:%player%
+  can-see-friendly-invisibles: false
+  disable-condition: ''
+
+# Barres de boss, chacune affichée tant que sa display-condition est vraie. style : PROGRESS, NOTCHED_6, NOTCHED_10,
+# NOTCHED_12, NOTCHED_20 ; color : PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE ; progress : 0 à 100. Les trois
+# peuvent venir d'un placeholder ou d'une animation. announcement-bar: true : barre jamais affichée.
+# remember-toggle-choice : le choix de chaque joueur (/shtab bossbar) est gardé dans bascules.yml.
+bossbar:
+  enabled: true
+  remember-toggle-choice: true
+  hidden-by-default: false
+  bars:
+    exemple:
+      style: PROGRESS
+      color: '%animation:couleurs%'
+      progress: '100'
+      text: '&fBienvenue &e%player%'
+      display-condition: permission:shtab.admin
+
+# Tableaux sur le côté de l'écran : le premier dont la display-condition est vraie s'affiche (sans condition : toujours
+# vraie, à mettre en dernier). title, lines (15 lignes au plus visibles). delay-on-join-milliseconds : attente avant le
+# premier affichage.
+scoreboard:
+  enabled: true
+  remember-toggle-choice: true
+  hidden-by-default: false
+  delay-on-join-milliseconds: 0
+  scoreboards:
+    default:
+      title: '<#F48854>&lMon serveur</#FDFA8C>'
+      lines:
+      - ''
+      - ' &7Joueurs||&f%online% '
+      - ' &7Monde||&f%world% '
+      - ''
+      - ' &7%condition:moment%'
+
+# Remplacement de la valeur rendue par un placeholder : valeur exacte, plage a-b ou a~b, else pour toutes les autres.
+# Une clé 'true' vaut aussi pour yes et Yes, 'false' pour no et No. %value% = valeur d'origine.
+placeholder-output-replacements:
+  '%player_gamemode%':
+    'SURVIVAL': '&aSurvie'
+    else: '&7%value%'
+
+# Conditions réutilisables (%condition:<nom>% dans un texte, ou leur nom en display-condition) : tests de la liste
+# reliés par type AND (tous vrais, par défaut) ou OR (un seul suffit) ; textes rendus si vraie (true) ou fausse (false).
+conditions:
+  moment:
+    conditions:
+    - '%server_time_H%>=20'
+    - '%server_time_H%<6'
+    type: OR
+    true: 'Bonne soirée'
+    false: 'Bonne journée'
+
+# Groupe principal (tri GROUPS, textes par groupe de groups.yml) : le premier de cette liste que le joueur a, sinon son
+# groupe principal LuckPerms ou Vault.
+primary-group-finding-list:
+- admin
+- moderateur
+- default
+
+# Intervalle de relecture des permissions et du groupe principal (ms).
+permission-refresh-interval: 1000
+
+# Intervalle de relecture des placeholders (ms) : default-refresh-interval pour tous, puis un par placeholder.
+placeholder-refresh-intervals:
+  default-refresh-interval: 1000
+  '%server_time_H%': 60000
+
+# Placeholders qui valent la même chose pour tous les joueurs (votes, joueurs du réseau…) : lus une seule fois par
+# intervalle pour tout le serveur au lieu d'une fois par joueur. Exemple : ['%shcalc_joueurs_reseau%']
+global-placeholders: []
+
+components:
+  # Balises MiniMessage dans les textes
+  minimessage-support: true

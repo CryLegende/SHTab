@@ -1,0 +1,37 @@
+name: SHTab
+version: '${project.version}'
+main: org.Cry_Legende.sHTab.SHTab
+api-version: '1.21'
+author: Cry_Legende
+description: "Liste des joueurs, tableau sur le côté de l'écran et barres de boss : textes animés, conditions, tri par grade."
+# packetevents envoie équipes et tableau ; les autres sont facultatifs (placeholders, grades et préfixes, version des clients)
+depend: [packetevents]
+softdepend: [PlaceholderAPI, LuckPerms, Vault, ViaVersion]
+
+commands:
+  shtab:
+    description: Administration de SHTab (reload, scoreboard, bossbar, stats).
+    usage: /shtab <reload|scoreboard|bossbar|stats>
+    permission: shtab.admin.reload;shtab.admin.scoreboard;shtab.admin.bossbar;shtab.admin.stats
+
+permissions:
+  shtab.admin:
+    description: Toute l'administration de SHTab.
+    default: op
+    children:
+      shtab.admin.reload: true
+      shtab.admin.scoreboard: true
+      shtab.admin.bossbar: true
+      shtab.admin.stats: true
+  shtab.admin.reload:
+    description: Relire config.yml, groups.yml, animations.yml et messages.yml (/shtab reload).
+    default: op
+  shtab.admin.scoreboard:
+    description: Afficher ou cacher le tableau d'un joueur (/shtab scoreboard on|off|toggle <joueur>).
+    default: op
+  shtab.admin.bossbar:
+    description: Afficher ou cacher les barres de boss d'un joueur (/shtab bossbar on|off|toggle <joueur>).
+    default: op
+  shtab.admin.stats:
+    description: Coût du plugin par joueur et par seconde (/shtab stats).
+    default: op
