@@ -5,6 +5,7 @@ import org.Cry_Legende.sHTab.config.Settings;
 import org.Cry_Legende.sHTab.hooks.Hooks;
 import org.Cry_Legende.sHTab.teams.PacketGuard;
 import org.Cry_Legende.sHTab.teams.TeamManager;
+import org.bukkit.entity.Player;
 
 import java.util.logging.Logger;
 
@@ -22,4 +23,10 @@ public interface Host {
     Hooks hooks();
 
     Logger logger();
+
+    /**
+     * Tâche à faire sur le fil du joueur (au tick suivant), temps compté pour les fils du jeu. {@code retired} : le
+     * joueur est parti avant.
+     */
+    void onPlayerThread(Player player, Runnable task, Runnable retired);
 }

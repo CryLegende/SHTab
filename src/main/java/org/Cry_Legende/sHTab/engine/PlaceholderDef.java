@@ -4,7 +4,8 @@ import java.util.concurrent.atomic.LongAdder;
 
 /**
  * Un placeholder connu de la configuration : son texte ({@code %x%}), d'où vient sa valeur, son intervalle de
- * rafraîchissement, s'il vaut la même chose pour tous les joueurs, ses remplacements de sortie.
+ * rafraîchissement, s'il vaut la même chose pour tous les joueurs, s'il doit être lu sur le fil du joueur, ses
+ * remplacements de sortie.
  */
 public final class PlaceholderDef {
 
@@ -33,13 +34,15 @@ public final class PlaceholderDef {
     public final String params;
     public final long interval;
     public final boolean global;
+    /** Lu sur le fil du joueur ({@code sync-placeholders}), jamais sur celui de SHTab. */
+    public final boolean sync;
     public final Replacements replacements;
     /** Lectures de ce placeholder et leur durée (ns), pour {@code /shtab stats placeholders}. */
     public final LongAdder reads = new LongAdder();
     public final LongAdder readNanos = new LongAdder();
 
     PlaceholderDef(int id, String text, Kind kind, String identifier, String params, long interval, boolean global,
-                   Replacements replacements) {
+                   boolean sync, Replacements replacements) {
         this.id = id;
         this.text = text;
         this.kind = kind;
@@ -47,6 +50,7 @@ public final class PlaceholderDef {
         this.params = params;
         this.interval = interval;
         this.global = global;
+        this.sync = sync;
         this.replacements = replacements;
     }
 

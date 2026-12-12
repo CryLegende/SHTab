@@ -8,9 +8,10 @@
 #                                                    rien : le message donne le fichier et la ligne.
 #   /shtab scoreboard <on|off|toggle> [joueur] [-s]  affiche ou cache le tableau du joueur (-s : sans message)
 #   /shtab bossbar <on|off|toggle> [joueur] [-s]     affiche ou cache ses barres de boss
-#   /shtab stats [placeholders]                      coût depuis l'appel précédent : µs (dont lecture des placeholders)
-#                                                    et paquets par joueur et par seconde, ce que donneraient 200
-#                                                    joueurs ; placeholders : les plus coûteux, µs par lecture
+#   /shtab stats [placeholders]                      coût depuis l'appel précédent, sur le fil de SHTab et sur les fils
+#                                                    du jeu : µs (dont placeholders) et paquets par joueur et par
+#                                                    seconde, ce que donneraient 200 joueurs ; placeholders : les plus
+#                                                    coûteux, µs par lecture
 #
 # Permissions (op par défaut) : shtab.admin (tout), shtab.admin.reload, shtab.admin.scoreboard,
 #   shtab.admin.bossbar, shtab.admin.stats.
@@ -33,7 +34,8 @@
 # commence par |-, finit par -|. Un côté qui n'est pas un nombre vaut 0.
 #
 # Chaque valeur n'est relue qu'à la fin de son intervalle et seulement si un texte affiché s'en sert ; un paquet ne
-# part que si le texte rendu change.
+# part que si le texte rendu change. Tout se fait sur le fil de SHTab (refresh-threads), hors des fils du jeu, sauf
+# le nom dans la liste et les placeholders de sync-placeholders, lus sur le fil du joueur.
 # ====================================================================================================================
 
 # En-tête et pied de la liste des joueurs : le premier design dont la display-condition est vraie (sans condition :
@@ -151,6 +153,13 @@ placeholder-refresh-intervals:
 # Placeholders qui valent la même chose pour tous les joueurs (votes, joueurs du réseau…) : lus une seule fois par
 # intervalle pour tout le serveur au lieu d'une fois par joueur. Exemple : ['%shcalc_joueurs_reseau%']
 global-placeholders: []
+
+# Les placeholders sont lus sur le fil de SHTab, hors des fils du jeu. Ceux de cette liste sont lus sur le fil du
+# joueur (placeholders qui touchent au monde ou aux entités sans précaution) ; leur valeur arrive au tick suivant.
+sync-placeholders: []
+
+# Fils de SHTab qui lisent les placeholders et envoient les paquets (1 à 4). Pris en compte au démarrage.
+refresh-threads: 1
 
 components:
   # Balises MiniMessage dans les textes

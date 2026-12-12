@@ -23,6 +23,7 @@ public final class Registry {
     private final long permissionInterval;
     private final Map<String, Long> intervals;
     private final Set<String> globals;
+    private final Set<String> syncs;
     private final Map<String, Replacements> replacements;
     private final List<PlaceholderDef> defs = new ArrayList<>();
     private final Map<String, PlaceholderDef> byText = new HashMap<>();
@@ -31,15 +32,22 @@ public final class Registry {
     /**
      * @param intervals    intervalle (ms) par texte de placeholder ({@code %x%})
      * @param globals      textes des placeholders qui valent la même chose pour tous
+     * @param syncs        textes des placeholders à lire sur le fil du joueur (jamais partagés entre joueurs)
      * @param replacements remplacements de sortie par texte de placeholder
      */
     public Registry(long defaultInterval, long permissionInterval, Map<String, Long> intervals, Set<String> globals,
-                    Map<String, Replacements> replacements) {
+                    Set<String> syncs, Map<String, Replacements> replacements) {
         this.defaultInterval = Math.max(50, defaultInterval);
         this.permissionInterval = Math.max(50, permissionInterval);
         this.intervals = intervals;
         this.globals = globals;
+        this.syncs = syncs;
         this.replacements = replacements;
+    }
+
+    /** Placeholder déjà connu de ce texte, ou null. */
+    public PlaceholderDef find(String text) {
+        return byText.get(text);
     }
 
     /** Placeholder {@code %x%} (interne ou PlaceholderAPI) ; null si ce texte n'en est pas un. */
@@ -76,23 +84,25 @@ public final class Registry {
         if (interval != PlaceholderDef.STATIC) {
             interval = Math.max(50, interval);
         }
-        boolean global = kind == PlaceholderDef.Kind.ONLINE || globals.contains(text);
-        return add(text, kind, identifier, params, interval, global);
+        boolean sync = syncs.contains(text);
+        boolean global = !sync && (kind == PlaceholderDef.Kind.ONLINE || globals.contains(text));
+        return add(text, kind, identifier, params, interval, global, sync);
     }
 
     /** {@code permission:<nœud>} : "true" ou "false", relu à l'intervalle des permissions. */
     public PlaceholderDef permission(String node) {
         String text = "permission:" + node;
         PlaceholderDef d = byText.get(text);
-        return d != null ? d : add(text, PlaceholderDef.Kind.PERMISSION, node, null, permissionInterval, false);
+        return d != null ? d : add(text, PlaceholderDef.Kind.PERMISSION, node, null, permissionInterval, false,
+                syncs.contains(text));
     }
 
     private PlaceholderDef add(String text, PlaceholderDef.Kind kind, String identifier, String params, long interval,
-                               boolean global) {
+                               boolean global, boolean sync) {
         if (slots != null) {
             throw new IllegalStateException("registry is frozen");
         }
-        PlaceholderDef d = new PlaceholderDef(defs.size(), text, kind, identifier, params, interval, global,
+        PlaceholderDef d = new PlaceholderDef(defs.size(), text, kind, identifier, params, interval, global, sync,
                 replacements.get(text));
         defs.add(d);
         byText.put(text, d);

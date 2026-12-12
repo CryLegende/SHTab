@@ -177,6 +177,40 @@ class RefreshCacheTest {
     }
 
     @Test
+    void valueReadElsewhereIsOfferedWithReplacements() {
+        Settings s = Fixtures.settings("""
+                sync-placeholders: ['%t_s%']
+                global-placeholders: ['%t_s%', '%t_g%']
+                refresh-threads: 9
+                placeholder-output-replacements:
+                  '%t_s%':
+                    'yes': OUI
+                scoreboard:
+                  enabled: true
+                  scoreboards:
+                    t:
+                      lines: ['%t_s% %t_g%']
+                """);
+        assertEquals(4, s.refreshThreads, "borné à 4");
+        assertEquals(2, s.warnings.size(), s.warnings.toString());
+        org.Cry_Legende.sHTab.engine.PlaceholderDef sync = s.registry.find("%t_s%");
+        assertTrue(sync.sync);
+        assertFalse(sync.global, "lu par joueur sur son fil : jamais partagé");
+        assertTrue(s.registry.find("%t_g%").global);
+
+        Values v = new Values(s.registry, s.animationCount, new FakeSource().set("%t_s%", "no").set("%t_g%", "x"), 0);
+        Element e = new Element();
+        pass(v, e, line(s, 0), 0);
+        assertEquals("no x", e.last());
+        v.begin(10);
+        v.offer(sync, "yes");
+        assertTrue(v.dirty(e));
+        assertTrue(v.update(e, line(s, 0)));
+        assertEquals("OUI x", e.last());
+        assertEquals(500, v.nextDue(e), "échéance inchangée (intervalle par défaut, 500 ms)");
+    }
+
+    @Test
     void expireAllForcesNewReads() {
         Settings s = s();
         FakeSource src = new FakeSource().set("%t_a%", "1").set("%t_b%", "1");

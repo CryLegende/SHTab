@@ -47,9 +47,10 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * Liste des joueurs (en-tête, pied, noms, tri par équipes), tableau sur le côté de l'écran et barres de boss.
  * <p>
- * Une tâche par tick regarde quels joueurs ont un texte qui peut avoir changé (fin d'intervalle d'un placeholder,
- * image suivante d'une animation) et lance pour eux un passage sur leur propre fil. Rien n'est fait pour un joueur dont
- * rien ne peut changer.
+ * Les fils de SHTab ({@link Refresher}) regardent quels joueurs ont un texte qui peut avoir changé (fin d'intervalle
+ * d'un placeholder, image suivante d'une animation) et font leur passage, hors des fils du jeu. Rien n'est fait pour un
+ * joueur dont rien ne peut changer. Seuls le nom dans la liste et les placeholders de {@code sync-placeholders}
+ * passent par le fil du joueur.
  */
 public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI {
 
@@ -74,7 +75,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
     private final AtomicInteger slots = new AtomicInteger();
     private final AtomicLong stripped = new AtomicLong();
     private final AtomicLong rejoined = new AtomicLong();
-    private ScheduledTask ticker;
+    private Refresher refresher;
     private ShTabExpansion expansion;
     private AutoCloseable permissionEvents;
     private volatile long lastPassError;
@@ -89,7 +90,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
             }
         }
         stats = new Stats();
-        hooks = new Hooks();
+        hooks = new Hooks(this::onlineCount);
         try {
             settings = loadSettings();
         } catch (ConfigError e) {
@@ -138,16 +139,16 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
         } catch (RuntimeException | LinkageError e) {
             getLogger().warning("LuckPerms events unavailable, groups and prefixes are polled: " + e);
         }
+        refresher = new Refresher(settings.refreshThreads, states.values(), this::runPass, this::refresherFailure);
         for (Player p : Bukkit.getOnlinePlayers()) {
             join(p);
         }
-        ticker = Bukkit.getGlobalRegionScheduler().runAtFixedRate(this, t -> tick(), 1, 1);
     }
 
     @Override
     public void onDisable() {
-        if (ticker != null) {
-            ticker.cancel();
+        if (refresher != null) {
+            refresher.stop();
         }
         if (permissionEvents != null) {
             try {
@@ -286,7 +287,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
      * Relit tous les fichiers ; à la moindre erreur l'ancienne configuration reste. Rend null si tout va bien, sinon
      * le fichier fautif et la raison.
      */
-    String[] reload() {
+    String[] reload(org.bukkit.command.CommandSender sender) {
         Settings next;
         Messages nextMessages;
         try {
@@ -305,6 +306,9 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
             teams.clear(true);
         }
         logWarnings(next);
+        if (next.refreshThreads != refresher.threads()) {
+            messages.send(sender, "reload-restart-needed", "keys", "refresh-threads");
+        }
         for (PlayerState s : states.values()) {
             s.refreshAll();
         }
@@ -342,11 +346,27 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
     }
 
     private void join(Player p) {
+        long start = System.nanoTime();
         Settings s = settings;
         UUID id = p.getUniqueId();
         boolean scoreboard = choice(Toggles.Feature.SCOREBOARD, p, s.scoreboardRemembered, s.scoreboardHiddenByDefault);
         boolean bossbar = choice(Toggles.Feature.BOSSBAR, p, s.barsRemembered, s.barsHiddenByDefault);
-        states.put(id, new PlayerState(this, p, slots.getAndIncrement(), hooks.protocol(p), scoreboard, bossbar));
+        int slot = slots.getAndIncrement();
+        PlayerState state = new PlayerState(this, p, slot, slot % refresher.threads(), hooks.protocol(p), scoreboard, bossbar);
+        state.seedSync();
+        states.put(id, state);
+        stats.gameThread(System.nanoTime() - start);
+    }
+
+    /** Joueurs connectés hors vanish ({@code %online%}), lisible depuis n'importe quel fil. */
+    private int onlineCount() {
+        int n = 0;
+        for (PlayerState s : states.values()) {
+            if (!s.dead && !Hooks.vanished(s.player)) {
+                n++;
+            }
+        }
+        return n;
     }
 
     private boolean choice(Toggles.Feature f, Player p, boolean remembered, boolean hiddenByDefault) {
@@ -386,26 +406,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
         return next;
     }
 
-    /** Une fois par tick : un passage pour chaque joueur dont un texte peut avoir changé, sur son fil. */
-    private void tick() {
-        long now = System.currentTimeMillis();
-        for (PlayerState s : states.values()) {
-            if (s.scheduled || s.dead || now < s.nextDue) {
-                continue;
-            }
-            s.scheduled = true;
-            ScheduledTask task;
-            try {
-                task = s.player.getScheduler().run(this, t -> runPass(s), () -> s.scheduled = false);
-            } catch (RuntimeException e) {
-                task = null;
-            }
-            if (task == null) {
-                s.scheduled = false;
-            }
-        }
-    }
-
+    /** Passage d'un joueur, sur le fil de SHTab qui l'a. */
     private void runPass(PlayerState s) {
         long start = System.nanoTime();
         try {
@@ -418,8 +419,45 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
                 getLogger().log(java.util.logging.Level.WARNING, "Update of " + s.player.getName() + " failed", e);
             }
         } finally {
-            s.scheduled = false;
             stats.pass(System.nanoTime() - start, s.lastEvaluations(), s.lastEvaluationNanos());
+        }
+    }
+
+    private void refresherFailure(Throwable t) {
+        long now = System.currentTimeMillis();
+        if (now - lastPassError > 60_000) {
+            lastPassError = now;
+            getLogger().log(java.util.logging.Level.WARNING, "Refresher round failed", t);
+        }
+    }
+
+    int refreshThreads() {
+        return refresher.threads();
+    }
+
+    @Override
+    public void onPlayerThread(Player player, Runnable task, Runnable retired) {
+        ScheduledTask scheduled = null;
+        try {
+            scheduled = player.getScheduler().run(this, t -> {
+                long start = System.nanoTime();
+                try {
+                    task.run();
+                } catch (RuntimeException | LinkageError e) {
+                    long now = System.currentTimeMillis();
+                    if (now - lastPassError > 60_000) {
+                        lastPassError = now;
+                        getLogger().log(java.util.logging.Level.WARNING, "Task for " + player.getName() + " failed", e);
+                    }
+                } finally {
+                    stats.gameThread(System.nanoTime() - start);
+                }
+            }, retired);
+        } catch (RuntimeException ignored) {
+            // plugin en cours d'arrêt
+        }
+        if (scheduled == null) {
+            retired.run();
         }
     }
 

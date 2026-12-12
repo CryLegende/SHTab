@@ -29,13 +29,13 @@ Prévu pour : **Opale · Lobby** (pas encore installé).
 ## Fonctionnement
 
 - **Rien n'est fait pour rien.** Chaque valeur de placeholder est gardée jusqu'à la fin de son intervalle (`placeholder-refresh-intervals`) et n'est relue que si un texte affiché s'en sert. Un texte n'est refait que si une de ses valeurs a changé (ou l'image d'une animation) ; un paquet ne part que si le texte rendu est différent. Un joueur dont rien ne peut changer ne coûte rien.
-- **Sur le fil du joueur.** Une tâche par tick repère les joueurs dont un texte peut avoir changé et fait leur passage sur leur propre fil (placeholders lus là où le joueur est géré). Les animations sont décalées d'un joueur à l'autre pour étaler le travail sur les ticks.
+- **Hors des fils du jeu.** Les fils de SHTab (`refresh-threads`, 1 par défaut) repèrent toutes les 50 ms les joueurs dont un texte peut avoir changé, lisent les placeholders, refont les textes et envoient les paquets (équipes, tableau, en-tête et pied, barres de boss). Chaque joueur a toujours le même fil. Seuls le nom dans la liste (qui parcourt les joueurs du serveur) et les placeholders de `sync-placeholders` passent par le fil du joueur, au tick suivant. Les animations sont décalées d'un joueur à l'autre pour étaler le travail.
 - **Conditions paresseuses.** Dans un `;` (tous vrais), les tests s'arrêtent au premier faux : les placeholders des suivants ne sont pas lus.
 - **Placeholders globaux.** Ceux de `global-placeholders` (même valeur pour tous) sont lus une fois par intervalle pour tout le serveur.
 - **Grades sans relecture inutile.** Avec LuckPerms, groupe principal, préfixe et permissions des conditions sont relus dès que LuckPerms annonce un changement (et au plus tard toutes les 10 secondes) ; sans lui, toutes les `permission-refresh-interval` ms.
 - **Tableau sans clignotement.** Seules les lignes changées partent. Clients 1.20.3 et plus : texte de chaque ligne et texte de droite à la place du score. Clients plus anciens (version lue par ViaVersion) : une équipe par ligne porte le texte (« gauche droite »), les chiffres rouges du jeu restent.
 - **Une valeur reste une valeur.** Un placeholder qui rend un texte contenant `%` n'est jamais relu comme un placeholder.
-- **Rechargement à chaud.** `/shtab reload` relit tout ; barres, tableaux et équipes suivent sans redémarrage. Un fichier illisible ne change rien (fichier et ligne donnés).
+- **Rechargement à chaud.** `/shtab reload` relit tout ; barres, tableaux et équipes suivent sans redémarrage (sauf `refresh-threads`, pris au démarrage). Un fichier illisible ne change rien (fichier et ligne donnés).
 
 ## Équipes et autres plugins
 
@@ -70,7 +70,7 @@ Reprise : un fichier `reprise/playerdata.yml` (listes `scoreboard-off` et `bossb
 | `/shtab reload` | — | Relit `config.yml`, `groups.yml`, `animations.yml` et `messages.yml` ; tout s'applique sans redémarrage. Un fichier illisible ne change rien : le message donne le fichier et l'erreur. | `shtab.admin.reload` |
 | `/shtab scoreboard <on\|off\|toggle> [joueur] [-s]` | — | Affiche ou cache le tableau du joueur (`-s` : sans message au joueur). | `shtab.admin.scoreboard` |
 | `/shtab bossbar <on\|off\|toggle> [joueur] [-s]` | — | Affiche ou cache les barres de boss du joueur. | `shtab.admin.bossbar` |
-| `/shtab stats [placeholders]` | — | Coût depuis l'appel précédent : µs (dont la lecture des placeholders), paquets, passages et lectures de placeholder par joueur et par seconde, estimation pour 200 joueurs. Avec `placeholders` : les placeholders les plus coûteux (lectures, µs par lecture). | `shtab.admin.stats` |
+| `/shtab stats [placeholders]` | — | Coût depuis l'appel précédent, séparé entre le fil de SHTab et les fils du jeu : µs (dont la lecture des placeholders), paquets, passages et lectures de placeholder par joueur et par seconde, estimation pour 200 joueurs. Avec `placeholders` : les placeholders les plus coûteux (lectures, µs par lecture). | `shtab.admin.stats` |
 
 `/shtab` marche aussi depuis la console. Sans argument, il rappelle les sous-commandes que l'on a le droit d'utiliser.
 

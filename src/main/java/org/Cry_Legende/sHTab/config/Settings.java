@@ -74,6 +74,8 @@ public final class Settings {
     public int animationCount;
     public boolean miniMessage;
     public List<String> warnings;
+    /** Fils de SHTab qui lisent les placeholders et envoient les paquets (pris au démarrage seulement). */
+    public int refreshThreads;
 
     public PlaceholderDef player;
     public PlaceholderDef world;

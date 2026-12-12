@@ -10,18 +10,23 @@ import org.bukkit.plugin.Plugin;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 
 /**
  * Accès aux plugins facultatifs (PlaceholderAPI, LuckPerms ou Vault, ViaVersion) et valeurs internes des placeholders.
- * Chaque plugin n'est touché que par sa propre classe, chargée seulement s'il est là.
+ * Chaque plugin n'est touché que par sa propre classe, chargée seulement s'il est là. Les valeurs internes se lisent
+ * depuis n'importe quel fil (rien qui parcourt les listes du serveur).
  */
 public final class Hooks {
 
     private final boolean papi;
     private final boolean via;
     private final Perms perms;
+    private final IntSupplier online;
 
-    public Hooks() {
+    /** @param online joueurs connectés hors vanish ({@code %online%}) */
+    public Hooks(IntSupplier online) {
+        this.online = online;
         this.papi = Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI");
         this.via = Bukkit.getPluginManager().isPluginEnabled("ViaVersion");
         this.perms = Perms.detect();
@@ -57,25 +62,15 @@ public final class Hooks {
             case PLAYER -> player.getName();
             case WORLD -> player.getWorld().getName();
             case HEALTH -> String.valueOf((int) Math.ceil(player.getHealth()));
-            case ONLINE -> String.valueOf(online());
+            case ONLINE -> String.valueOf(online.getAsInt());
             case VAULT_PREFIX -> perms.prefix(player);
             case GROUP -> perms.group(player, primaryGroups);
             case PERMISSION -> player.hasPermission(def.identifier) ? "true" : "false";
         };
     }
 
-    /** Joueurs connectés, ceux qui sont cachés (vanish) exceptés. */
-    public static int online() {
-        int n = 0;
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            if (!vanished(p)) {
-                n++;
-            }
-        }
-        return n;
-    }
-
-    private static boolean vanished(Player p) {
+    /** Joueur caché (vanish) : métadonnée « vanished » posée par les plugins de vanish. */
+    public static boolean vanished(Player p) {
         for (MetadataValue v : p.getMetadata("vanished")) {
             if (v.asBoolean()) {
                 return true;

@@ -14,7 +14,8 @@ public final class Stats {
     }
 
     /** Relevé sur une fenêtre de temps. */
-    public record Window(double seconds, long passes, long nanos, long evaluations, long evaluationNanos, long[] packets) {
+    public record Window(double seconds, long passes, long nanos, long evaluations, long evaluationNanos, long gameNanos,
+                         long[] packets) {
         public long packetTotal() {
             long n = 0;
             for (long p : packets) {
@@ -28,6 +29,7 @@ public final class Stats {
     private final LongAdder nanos = new LongAdder();
     private final LongAdder evaluations = new LongAdder();
     private final LongAdder evaluationNanos = new LongAdder();
+    private final LongAdder gameNanos = new LongAdder();
     private final LongAdder[] packets = new LongAdder[Kind.values().length];
     private long since = System.nanoTime();
 
@@ -42,6 +44,11 @@ public final class Stats {
         nanos.add(elapsedNanos);
         evaluations.add(evaluated);
         evaluationNanos.add(evaluatedNanos);
+    }
+
+    /** Temps passé sur un fil du jeu (nom dans la liste, placeholders lus sur le fil du joueur, arrivée). */
+    public void gameThread(long nanos) {
+        gameNanos.add(nanos);
     }
 
     public void packet(Kind kind) {
@@ -60,7 +67,7 @@ public final class Stats {
             p[i] = packets[i].sumThenReset();
         }
         Window w = new Window((now - since) / 1e9, passes.sumThenReset(), nanos.sumThenReset(),
-                evaluations.sumThenReset(), evaluationNanos.sumThenReset(), p);
+                evaluations.sumThenReset(), evaluationNanos.sumThenReset(), gameNanos.sumThenReset(), p);
         since = now;
         return w;
     }

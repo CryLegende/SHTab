@@ -78,6 +78,17 @@ public final class SettingsLoader {
             permissionInterval = Math.max(permissionInterval, PERMISSION_EVENTS_INTERVAL);
         }
         Set<String> globals = new HashSet<>(strings(config, "global-placeholders"));
+        Set<String> syncs = new HashSet<>(strings(config, "sync-placeholders"));
+        for (String g : globals) {
+            if (syncs.contains(g)) {
+                warnings.add("config.yml global-placeholders : " + g + " est aussi dans sync-placeholders, lu par joueur sur son fil");
+            }
+        }
+        long threads = orDefault(number(config, "refresh-threads"), 1L);
+        if (threads < 1 || threads > 4) {
+            warnings.add("config.yml refresh-threads : " + threads + " hors de 1 à 4, " + Math.max(1, Math.min(4, threads)) + " retenu");
+        }
+        s.refreshThreads = (int) Math.max(1, Math.min(4, threads));
         Map<String, Replacements> replacements = new HashMap<>();
         Map<String, Object> outputs = section(config, "placeholder-output-replacements");
         if (outputs != null) {
@@ -97,7 +108,7 @@ public final class SettingsLoader {
                 }
             }
         }
-        Registry registry = new Registry(defaultInterval, permissionInterval, intervals, globals, replacements);
+        Registry registry = new Registry(defaultInterval, permissionInterval, intervals, globals, syncs, replacements);
         Compiler compiler = new Compiler(registry, warnings);
         s.registry = registry;
         s.player = registry.placeholder("%player%");

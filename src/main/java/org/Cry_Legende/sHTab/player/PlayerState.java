@@ -2,6 +2,8 @@ package org.Cry_Legende.sHTab.player;
 
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
+import org.Cry_Legende.sHTab.engine.PlaceholderDef;
+import org.Cry_Legende.sHTab.engine.Source;
 import org.Cry_Legende.sHTab.Stats;
 import org.Cry_Legende.sHTab.config.Groups;
 import org.Cry_Legende.sHTab.config.Settings;
@@ -19,16 +21,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Tout ce qu'un joueur voit : en-tête et pied de liste, son nom dans la liste, son équipe, ses barres de boss, son
- * tableau. Chaque passage ({@link #pass}) tourne sur le fil du joueur : il relit les seules valeurs échues des textes
- * affichés, refait les textes touchés et n'envoie un paquet que pour un texte rendu différent.
+ * tableau. Chaque passage ({@link #pass}) tourne sur le fil de SHTab qui a ce joueur ({@link #shard}) : il relit les
+ * seules valeurs échues des textes affichés, refait les textes touchés et n'envoie un paquet que pour un texte rendu
+ * différent. Paquets, en-tête et pied, barres de boss partent de ce fil ; le nom dans la liste (qui parcourt les
+ * joueurs du serveur) et les placeholders de {@code sync-placeholders} passent par le fil du joueur.
  * <p>
- * Les champs {@code volatile} sont écrits par d'autres fils (commandes, rechargement, ordonnanceur) ; tout le reste ne
- * bouge que sur le fil du joueur.
+ * Les champs {@code volatile} sont écrits par d'autres fils (commandes, évènements, fil du joueur) ; tout le reste ne
+ * bouge que sur le fil de SHTab du joueur.
  */
 public final class PlayerState {
 
@@ -39,6 +45,12 @@ public final class PlayerState {
 
     private static final Set<String> BAD_BAR_VALUES = ConcurrentHashMap.newKeySet();
 
+    /**
+     * Une barre de boss du joueur. Afficher ou retirer la barre passe par le fil du joueur (la liste des barres du
+     * joueur n'est pas faite pour plusieurs fils) ; texte, avancement, couleur et style changent depuis le fil de
+     * SHTab. Tant qu'une tâche est prévue sur le fil du joueur ({@link #busy}), le fil de SHTab ne touche pas à la barre :
+     * la tâche pose les dernières valeurs voulues.
+     */
     private static final class BarState {
         final Settings.Bar def;
         final Element visible = new Element();
@@ -47,8 +59,17 @@ public final class PlayerState {
         final Element color = new Element();
         final Element style = new Element();
         final Renderer condition;
-        BossBar bar;
+        /** Voulue affichée (fil de SHTab). */
         boolean shown;
+        volatile boolean wantShown;
+        volatile Component wantName = Component.empty();
+        volatile float wantProgress = 1f;
+        volatile BossBar.Color wantColor = BossBar.Color.PURPLE;
+        volatile BossBar.Overlay wantOverlay = BossBar.Overlay.PROGRESS;
+        volatile BossBar bar;
+        /** Affichée chez le joueur (posé sur son fil). */
+        volatile boolean applied;
+        volatile boolean busy;
 
         BarState(Settings.Bar def) {
             this.def = def;
@@ -64,17 +85,23 @@ public final class PlayerState {
         }
     }
 
+    /** Nom dans la liste à remettre à celui du jeu. */
+    private static final Component DEFAULT_NAME = Component.text("\u0000");
+
     private final Host host;
     public final Player player;
     public final UUID id;
+    /** Fil de SHTab qui fait les passages de ce joueur. */
+    public final int shard;
+    private final SyncValues sync = new SyncValues();
+    private final AtomicReference<Component> pendingListName = new AtomicReference<>();
     private final long phase;
     private final boolean legacy;
     private final long joinedAt;
     private final Sidebar sidebar;
 
-    /** Prochain instant (ms) où un texte affiché peut changer : l'ordonnanceur lance un passage à partir de là. */
+    /** Prochain instant (ms) où un texte affiché peut changer : le fil de SHTab fait un passage à partir de là. */
     public volatile long nextDue;
-    public volatile boolean scheduled;
     public volatile boolean dead;
     private volatile boolean refreshAll;
     private volatile boolean permissionsChanged;
@@ -127,10 +154,11 @@ public final class PlayerState {
     /**
      * @param slot rang d'arrivée : décale les animations de ce joueur pour étaler les passages sur les ticks
      */
-    public PlayerState(Host host, Player player, int slot, int protocol, boolean scoreboardOn, boolean bossbarOn) {
+    public PlayerState(Host host, Player player, int slot, int shard, int protocol, boolean scoreboardOn, boolean bossbarOn) {
         this.host = host;
         this.player = player;
         this.id = player.getUniqueId();
+        this.shard = shard;
         this.phase = (slot % 20) * 50L;
         this.legacy = protocol > 0 && protocol < MODERN_PROTOCOL;
         this.joinedAt = System.currentTimeMillis();
@@ -188,11 +216,11 @@ public final class PlayerState {
         return lastEvaluationNanos;
     }
 
-    /** Un passage, sur le fil du joueur. */
+    /** Un passage, sur le fil de SHTab du joueur. */
     public void pass() {
         lastEvaluations = 0;
         lastEvaluationNanos = 0;
-        if (dead || !player.isOnline()) {
+        if (dead) {
             nextDue = Long.MAX_VALUE;
             return;
         }
@@ -217,6 +245,15 @@ public final class PlayerState {
         }
         long now = System.currentTimeMillis();
         values.begin(now);
+        Map<String, String> arrived = sync.arrived();
+        if (arrived != null) {
+            for (Map.Entry<String, String> e : arrived.entrySet()) {
+                PlaceholderDef d = settings.registry.find(e.getKey());
+                if (d != null && d.sync) {
+                    values.offer(d, e.getValue());
+                }
+            }
+        }
         if (activeDirty) {
             collectActive(now);
         }
@@ -247,13 +284,15 @@ public final class PlayerState {
     /** Nouvelle configuration : tout est refait, seuls les textes différents repartent. */
     private void rebuild(Settings s) {
         for (BarState b : bars) {
-            if (b.shown) {
-                player.hideBossBar(b.bar);
-                host.stats().packet(Stats.Kind.BOSSBAR);
+            if (b.shown || b.applied) {
+                b.shown = false;
+                requestVisibility(b);
             }
         }
         settings = s;
-        values = new Values(s.registry, s.animationCount, host.hooks().source(player, s.primaryGroups), phase);
+        Source direct = host.hooks().source(player, s.primaryGroups);
+        values = new Values(s.registry, s.animationCount,
+                def -> def.sync ? sync.read(def.text, this::scheduleSync) : direct.resolve(def), phase);
         sidebar.miniMessage(s.miniMessage);
         bars = new BarState[s.barList.size()];
         for (int i = 0; i < bars.length; i++) {
@@ -280,9 +319,8 @@ public final class PlayerState {
             host.stats().packet(Stats.Kind.HEADER_FOOTER);
         }
         if (!s.tabNames && tabNameSet) {
-            player.playerListName(null);
+            listName(null);
             tabNameSet = false;
-            host.stats().packet(Stats.Kind.TAB_NAME);
         }
         if (!s.scoreboard) {
             sidebar.hide();
@@ -450,17 +488,76 @@ public final class PlayerState {
         }
         if ("1".equals(tabDisabled.last())) {
             if (tabNameSet) {
-                player.playerListName(null);
+                listName(null);
                 tabNameSet = false;
                 tabName.invalidate();
-                host.stats().packet(Stats.Kind.TAB_NAME);
             }
             return;
         }
         if (values.update(tabName, tabNameRenderer) || !tabNameSet) {
-            player.playerListName(parse(tabName.last()));
+            listName(parse(tabName.last()));
             tabNameSet = true;
+        }
+    }
+
+    /**
+     * Nom dans la liste (null : celui du jeu), posé au tick suivant sur le fil du joueur : il parcourt les joueurs du
+     * serveur. Un seul envoi pour plusieurs changements rapprochés : seul le dernier compte.
+     */
+    private void listName(Component name) {
+        if (pendingListName.getAndSet(name == null ? DEFAULT_NAME : name) == null) {
+            host.onPlayerThread(player, this::applyListName, () -> pendingListName.set(null));
+        }
+    }
+
+    /** Sur le fil du joueur. */
+    private void applyListName() {
+        Component name = pendingListName.getAndSet(null);
+        if (name != null && !dead) {
+            player.playerListName(name == DEFAULT_NAME ? null : name);
             host.stats().packet(Stats.Kind.TAB_NAME);
+        }
+    }
+
+    // ------------------------------------------------------------------ placeholders lus sur le fil du joueur
+
+    private void scheduleSync() {
+        host.onPlayerThread(player, this::evaluateSync, sync::taskDropped);
+    }
+
+    /** Sur le fil du joueur : lit les placeholders demandés, le passage suivant les prend. */
+    private void evaluateSync() {
+        Settings current = host.settings();
+        Source direct = host.hooks().source(player, current.primaryGroups);
+        sync.evaluate(text -> resolveHere(current, direct, text));
+        nextDue = 0;
+    }
+
+    /** À l'arrivée, sur le fil du joueur : les placeholders de {@code sync-placeholders} sont lus tout de suite. */
+    public void seedSync() {
+        Settings current = host.settings();
+        List<String> texts = new ArrayList<>();
+        for (PlaceholderDef d : current.registry.defs()) {
+            if (d.sync) {
+                texts.add(d.text);
+            }
+        }
+        if (!texts.isEmpty()) {
+            Source direct = host.hooks().source(player, current.primaryGroups);
+            sync.seed(texts, text -> resolveHere(current, direct, text));
+        }
+    }
+
+    private static String resolveHere(Settings current, Source direct, String text) {
+        PlaceholderDef d = current.registry.find(text);
+        if (d == null) {
+            return null;
+        }
+        try {
+            String raw = direct.resolve(d);
+            return raw == null ? d.text : raw;
+        } catch (RuntimeException | LinkageError e) {
+            return d.text;
         }
     }
 
@@ -526,10 +623,12 @@ public final class PlayerState {
             }
             if (!want) {
                 if (b.shown) {
-                    player.hideBossBar(b.bar);
                     b.shown = false;
                     activeDirty = true;
-                    host.stats().packet(Stats.Kind.BOSSBAR);
+                }
+                if (b.applied || b.busy) {
+                    // encore affichée chez le joueur, ou tâche en cours qui l'affichait : à retirer
+                    requestVisibility(b);
                 }
                 if (!on) {
                     b.visible.invalidate();
@@ -540,52 +639,92 @@ public final class PlayerState {
                 b.style.invalidate();
                 continue;
             }
-            boolean text = values.update(b.text, b.def.text());
-            boolean progress = values.update(b.progress, b.def.progress());
-            boolean color = values.update(b.color, b.def.color());
-            boolean style = values.update(b.style, b.def.style());
-            if (b.bar == null) {
-                b.bar = BossBar.bossBar(parse(b.text.last()), progress(b.progress.last()), color(b.color.last()),
-                        overlay(b.style.last()));
-            } else if (b.shown) {
-                int sent = 0;
-                if (text) {
-                    b.bar.name(parse(b.text.last()));
-                    sent++;
-                }
-                if (progress) {
-                    float p = progress(b.progress.last());
-                    if (p != b.bar.progress()) {
-                        b.bar.progress(p);
-                        sent++;
-                    }
-                }
-                if (color) {
-                    BossBar.Color c = color(b.color.last());
-                    if (c != b.bar.color()) {
-                        b.bar.color(c);
-                        sent++;
-                    }
-                }
-                if (style) {
-                    BossBar.Overlay o = overlay(b.style.last());
-                    if (o != b.bar.overlay()) {
-                        b.bar.overlay(o);
-                        sent++;
-                    }
-                }
-                host.stats().packets(Stats.Kind.BOSSBAR, sent);
-            } else {
-                b.bar.name(parse(b.text.last()));
-                b.bar.progress(progress(b.progress.last()));
-                b.bar.color(color(b.color.last()));
-                b.bar.overlay(overlay(b.style.last()));
+            if (values.update(b.text, b.def.text())) {
+                b.wantName = parse(b.text.last());
+            }
+            if (values.update(b.progress, b.def.progress())) {
+                b.wantProgress = progress(b.progress.last());
+            }
+            if (values.update(b.color, b.def.color())) {
+                b.wantColor = color(b.color.last());
+            }
+            if (values.update(b.style, b.def.style())) {
+                b.wantOverlay = overlay(b.style.last());
             }
             if (!b.shown) {
-                player.showBossBar(b.bar);
                 b.shown = true;
                 activeDirty = true;
+                requestVisibility(b);
+                continue;
+            }
+            BossBar bar = b.bar;
+            if (b.busy || bar == null) {
+                continue;
+            }
+            if (b.applied != b.shown) {
+                requestVisibility(b);
+                continue;
+            }
+            // affichée, aucune tâche en cours : les changements partent d'ici (seule cette barre est touchée)
+            int sent = 0;
+            if (!b.wantName.equals(bar.name())) {
+                bar.name(b.wantName);
+                sent++;
+            }
+            if (b.wantProgress != bar.progress()) {
+                bar.progress(b.wantProgress);
+                sent++;
+            }
+            if (b.wantColor != bar.color()) {
+                bar.color(b.wantColor);
+                sent++;
+            }
+            if (b.wantOverlay != bar.overlay()) {
+                bar.overlay(b.wantOverlay);
+                sent++;
+            }
+            host.stats().packets(Stats.Kind.BOSSBAR, sent);
+        }
+    }
+
+    /** Affiche ou retire la barre selon {@code b.shown}, sur le fil du joueur (une tâche à la fois par barre). */
+    private void requestVisibility(BarState b) {
+        b.wantShown = b.shown;
+        if (b.busy) {
+            return;
+        }
+        b.busy = true;
+        host.onPlayerThread(player, () -> applyBar(b), () -> b.busy = false);
+    }
+
+    /** Sur le fil du joueur : dernières valeurs voulues posées, barre affichée ou retirée. */
+    private void applyBar(BarState b) {
+        try {
+            if (b.wantShown && !dead) {
+                BossBar bar = b.bar;
+                if (bar == null) {
+                    bar = BossBar.bossBar(b.wantName, b.wantProgress, b.wantColor, b.wantOverlay);
+                    b.bar = bar;
+                } else if (!b.applied) {
+                    bar.name(b.wantName);
+                    bar.progress(b.wantProgress);
+                    bar.color(b.wantColor);
+                    bar.overlay(b.wantOverlay);
+                }
+                if (!b.applied) {
+                    player.showBossBar(bar);
+                    b.applied = true;
+                    host.stats().packet(Stats.Kind.BOSSBAR);
+                }
+            } else if (b.applied) {
+                player.hideBossBar(b.bar);
+                b.applied = false;
                 host.stats().packet(Stats.Kind.BOSSBAR);
+            }
+        } finally {
+            b.busy = false;
+            if (b.wantShown != b.applied) {
+                nextDue = 0;
             }
         }
     }
@@ -725,10 +864,11 @@ public final class PlayerState {
     /** Retire ce que le joueur voit (désactivation à chaud ; pas à l'arrêt du serveur). */
     public void clear() {
         for (BarState b : bars) {
-            if (b.shown) {
+            if (b.applied && b.bar != null) {
                 player.hideBossBar(b.bar);
-                b.shown = false;
+                b.applied = false;
             }
+            b.shown = false;
         }
         sidebar.hide();
         if (headerSent) {

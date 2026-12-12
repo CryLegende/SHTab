@@ -281,6 +281,18 @@ public final class Values {
         }
     }
 
+    /**
+     * Valeur lue ailleurs (placeholder lu sur le fil du joueur) : prise telle quelle, remplacements appliqués, sans
+     * toucher à son échéance. À appeler après {@link #begin} : les éléments qui en dépendent seront refaits.
+     */
+    public void offer(PlaceholderDef d, String raw) {
+        String v = d.replacements == null ? raw : d.replacements.apply(raw);
+        if (!v.equals(value[d.id])) {
+            value[d.id] = v;
+            changed[d.id] = pass;
+        }
+    }
+
     /** Groupe, préfixe et permissions seront relus au prochain besoin (le gestionnaire de permissions a prévenu). */
     public void expirePermissions() {
         for (PlaceholderDef d : registry.defs()) {

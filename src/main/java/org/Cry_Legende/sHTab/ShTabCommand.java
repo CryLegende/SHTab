@@ -45,7 +45,7 @@ final class ShTabCommand implements TabExecutor {
         }
         switch (sub) {
             case "reload" -> {
-                String[] error = plugin.reload();
+                String[] error = plugin.reload(sender);
                 if (error == null) {
                     plugin.messages().send(sender, "reload-success");
                 } else {
@@ -140,9 +140,12 @@ final class ShTabCommand implements TabExecutor {
                 "players", String.valueOf(plugin.states().size()),
                 "legacy", String.valueOf(legacy),
                 "seconds", String.format(Locale.ROOT, "%.0f", w.seconds()),
+                "threads", String.valueOf(plugin.refreshThreads()),
                 "us", String.format(Locale.ROOT, "%.1f", w.nanos() / 1000.0 / perPlayerSecond),
                 "placeholders", String.format(Locale.ROOT, "%.1f", w.evaluationNanos() / 1000.0 / perPlayerSecond),
-                "us200", String.format(Locale.ROOT, "%.2f", w.nanos() / 1e6 / perPlayerSecond * 200 / 20),
+                "load200", String.format(Locale.ROOT, "%.1f", w.nanos() / 1e9 / perPlayerSecond * 200 * 100 / plugin.refreshThreads()),
+                "game", String.format(Locale.ROOT, "%.1f", w.gameNanos() / 1000.0 / perPlayerSecond),
+                "game200", String.format(Locale.ROOT, "%.3f", w.gameNanos() / 1e6 / perPlayerSecond * 200 / 20),
                 "packets", String.format(Locale.ROOT, "%.2f", w.packetTotal() / perPlayerSecond),
                 "passes", String.format(Locale.ROOT, "%.2f", w.passes() / perPlayerSecond),
                 "evaluations", String.format(Locale.ROOT, "%.1f", w.evaluations() / perPlayerSecond));
