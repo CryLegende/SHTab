@@ -134,7 +134,8 @@ primary-group-finding-list:
 - moderateur
 - default
 
-# Intervalle de relecture des permissions et du groupe principal (ms).
+# Intervalle de relecture des permissions, du groupe principal et du préfixe (ms). Avec LuckPerms, ils sont relus dès
+# que LuckPerms annonce un changement, et au plus tard toutes les 10 secondes.
 permission-refresh-interval: 1000
 
 # Intervalle de relecture des placeholders (ms) : default-refresh-interval pour tous, puis un par placeholder.

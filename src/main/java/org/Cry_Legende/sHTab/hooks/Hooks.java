@@ -5,8 +5,11 @@ import org.Cry_Legende.sHTab.engine.Source;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.metadata.MetadataValue;
+import org.bukkit.plugin.Plugin;
 
 import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Accès aux plugins facultatifs (PlaceholderAPI, LuckPerms ou Vault, ViaVersion) et valeurs internes des placeholders.
@@ -26,6 +29,16 @@ public final class Hooks {
 
     public boolean placeholderApi() {
         return papi;
+    }
+
+    /** Le gestionnaire de permissions prévient de chaque changement (LuckPerms) : pas besoin de relire souvent. */
+    public boolean permissionEvents() {
+        return perms.announcesChanges();
+    }
+
+    /** Abonnement aux changements de groupe, préfixe ou permission ; null sans LuckPerms. */
+    public AutoCloseable onPermissionChange(Plugin plugin, Consumer<UUID> changed) {
+        return perms.onChange(plugin, changed);
     }
 
     /** Version de protocole du client (ViaVersion), -1 inconnue : même version que le serveur. */

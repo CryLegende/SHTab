@@ -2,10 +2,13 @@ package org.Cry_Legende.sHTab.hooks;
 
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Préfixe et groupe principal d'un joueur : LuckPerms s'il est là, sinon Vault (lu par réflexion, aucune dépendance),
@@ -21,6 +24,19 @@ public interface Perms {
      * principal pour le gestionnaire de permissions.
      */
     String group(Player player, List<String> finding);
+
+    /**
+     * Prévient à chaque changement de groupe, préfixe ou permission d'un joueur (n'importe quel fil). Null : le
+     * gestionnaire ne prévient pas, il faut relire régulièrement.
+     */
+    default AutoCloseable onChange(Plugin plugin, Consumer<UUID> changed) {
+        return null;
+    }
+
+    /** Vrai si {@link #onChange} prévient vraiment de chaque changement. */
+    default boolean announcesChanges() {
+        return false;
+    }
 
     static Perms detect() {
         if (Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) {

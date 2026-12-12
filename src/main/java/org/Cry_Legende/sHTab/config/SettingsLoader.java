@@ -39,7 +39,19 @@ public final class SettingsLoader {
     private SettingsLoader() {
     }
 
+    /** Avec LuckPerms, groupe, préfixe et permissions sont relus à chaque changement annoncé, et au plus tard ainsi. */
+    public static final long PERMISSION_EVENTS_INTERVAL = 10_000;
+
     public static Settings load(Map<String, Object> config, Map<String, Object> groupsFile, Map<String, Object> animationsFile) {
+        return load(config, groupsFile, animationsFile, false);
+    }
+
+    /**
+     * @param permissionEvents le gestionnaire de permissions prévient de chaque changement : groupe, préfixe et
+     *                         permissions sont relus au plus tard toutes les {@link #PERMISSION_EVENTS_INTERVAL} ms
+     */
+    public static Settings load(Map<String, Object> config, Map<String, Object> groupsFile, Map<String, Object> animationsFile,
+                                boolean permissionEvents) {
         List<String> warnings = new ArrayList<>();
         Settings s = new Settings();
         s.warnings = warnings;
@@ -62,6 +74,9 @@ public final class SettingsLoader {
             }
         }
         long permissionInterval = orDefault(number(config, "permission-refresh-interval"), 1000L);
+        if (permissionEvents) {
+            permissionInterval = Math.max(permissionInterval, PERMISSION_EVENTS_INTERVAL);
+        }
         Set<String> globals = new HashSet<>(strings(config, "global-placeholders"));
         Map<String, Replacements> replacements = new HashMap<>();
         Map<String, Object> outputs = section(config, "placeholder-output-replacements");

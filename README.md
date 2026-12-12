@@ -32,6 +32,7 @@ Prévu pour : **Opale · Lobby** (pas encore installé).
 - **Sur le fil du joueur.** Une tâche par tick repère les joueurs dont un texte peut avoir changé et fait leur passage sur leur propre fil (placeholders lus là où le joueur est géré). Les animations sont décalées d'un joueur à l'autre pour étaler le travail sur les ticks.
 - **Conditions paresseuses.** Dans un `;` (tous vrais), les tests s'arrêtent au premier faux : les placeholders des suivants ne sont pas lus.
 - **Placeholders globaux.** Ceux de `global-placeholders` (même valeur pour tous) sont lus une fois par intervalle pour tout le serveur.
+- **Grades sans relecture inutile.** Avec LuckPerms, groupe principal, préfixe et permissions des conditions sont relus dès que LuckPerms annonce un changement (et au plus tard toutes les 10 secondes) ; sans lui, toutes les `permission-refresh-interval` ms.
 - **Tableau sans clignotement.** Seules les lignes changées partent. Clients 1.20.3 et plus : texte de chaque ligne et texte de droite à la place du score. Clients plus anciens (version lue par ViaVersion) : une équipe par ligne porte le texte (« gauche droite »), les chiffres rouges du jeu restent.
 - **Une valeur reste une valeur.** Un placeholder qui rend un texte contenant `%` n'est jamais relu comme un placeholder.
 - **Rechargement à chaud.** `/shtab reload` relit tout ; barres, tableaux et équipes suivent sans redémarrage. Un fichier illisible ne change rien (fichier et ligne donnés).

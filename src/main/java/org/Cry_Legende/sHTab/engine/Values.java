@@ -281,6 +281,16 @@ public final class Values {
         }
     }
 
+    /** Groupe, préfixe et permissions seront relus au prochain besoin (le gestionnaire de permissions a prévenu). */
+    public void expirePermissions() {
+        for (PlaceholderDef d : registry.defs()) {
+            if (d.kind == PlaceholderDef.Kind.GROUP || d.kind == PlaceholderDef.Kind.VAULT_PREFIX
+                    || d.kind == PlaceholderDef.Kind.PERMISSION) {
+                nextAt[d.id] = 0;
+            }
+        }
+    }
+
     /** Valeur gardée d'un placeholder, sans relecture (tests, diagnostic). */
     public String cached(PlaceholderDef d) {
         return value[d.id];

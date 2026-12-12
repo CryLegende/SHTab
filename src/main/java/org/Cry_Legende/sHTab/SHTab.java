@@ -75,6 +75,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
     private final AtomicLong stripped = new AtomicLong();
     private ScheduledTask ticker;
     private ShTabExpansion expansion;
+    private AutoCloseable permissionEvents;
     private volatile long lastPassError;
 
     @Override
@@ -125,6 +126,16 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
             expansion = new ShTabExpansion(getPluginMeta().getVersion(), this::visible);
             expansion.register();
         }
+        try {
+            permissionEvents = hooks.onPermissionChange(this, id -> {
+                PlayerState s = states.get(id);
+                if (s != null) {
+                    s.permissionsChanged();
+                }
+            });
+        } catch (RuntimeException | LinkageError e) {
+            getLogger().warning("LuckPerms events unavailable, groups and prefixes are polled: " + e);
+        }
         for (Player p : Bukkit.getOnlinePlayers()) {
             join(p);
         }
@@ -135,6 +146,13 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
     public void onDisable() {
         if (ticker != null) {
             ticker.cancel();
+        }
+        if (permissionEvents != null) {
+            try {
+                permissionEvents.close();
+            } catch (Exception ignored) {
+                // abonnement déjà fermé
+            }
         }
         SHTabAPI.Holder.set(null);
         boolean stopping = Bukkit.isStopping();
@@ -169,7 +187,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
         Map<String, Object> config = parse("config.yml", completed("config.yml", SettingsLoader.CONTENT));
         Map<String, Object> groups = parse("groups.yml", read("groups.yml"));
         Map<String, Object> animations = parse("animations.yml", read("animations.yml"));
-        return SettingsLoader.load(config, groups, animations);
+        return SettingsLoader.load(config, groups, animations, hooks.permissionEvents());
     }
 
     private Messages loadMessages() throws ConfigError {

@@ -77,6 +77,7 @@ public final class PlayerState {
     public volatile boolean scheduled;
     public volatile boolean dead;
     private volatile boolean refreshAll;
+    private volatile boolean permissionsChanged;
     private volatile boolean structure;
     private volatile boolean scoreboardOn;
     private volatile boolean bossbarOn;
@@ -171,6 +172,12 @@ public final class PlayerState {
         nextDue = 0;
     }
 
+    /** Groupe, préfixe ou permissions changés (annoncé par le gestionnaire de permissions, n'importe quel fil). */
+    public void permissionsChanged() {
+        permissionsChanged = true;
+        nextDue = 0;
+    }
+
     /** Lectures de placeholder du dernier passage. */
     public long lastEvaluations() {
         return lastEvaluations;
@@ -199,6 +206,10 @@ public final class PlayerState {
         if (refreshAll) {
             refreshAll = false;
             values.expireAll();
+        }
+        if (permissionsChanged) {
+            permissionsChanged = false;
+            values.expirePermissions();
         }
         if (structure) {
             structure = false;
