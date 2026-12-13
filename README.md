@@ -43,6 +43,7 @@ Prévu pour : **Opale · Lobby** (pas encore installé).
 - `never-yield-to-teams` : débuts de noms d'équipe dont SHTab reprend tout de suite ses joueurs (par défaut `collideRule_`, l'équipe que le serveur donne à chaque joueur quand les collisions entre joueurs sont coupées dans `paper-global.yml`).
 - Un paquet d'un autre plugin qui retire un joueur d'une équipe où son client ne l'a pas (le serveur le fait au départ de chaque joueur dans le cas ci-dessus) déconnecterait les clients 1.20.5 et plus : seuls ces pseudos-là en sont ôtés.
 - Quand le tableau d'un autre plugin prend le côté de l'écran puis s'en va, celui de SHTab revient.
+- **Pseudo vanilla au-dessus de la tête** : c'est SHTab qui le cache, avec ses équipes (`invisible-nametags: true`). Les pseudos sur plusieurs lignes viennent de [SHNametags](https://github.com/CryLegende/SHNametags), qui n'envoie aucune équipe : un seul plugin décide, quel que soit l'ordre de démarrage, et rien ne clignote.
 - **API**, facultative, pour un plugin qui veut retirer l'équipe SHTab d'un joueur chez tout le monde :
 
 ```java
