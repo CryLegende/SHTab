@@ -17,13 +17,17 @@
 #   shtab.admin.bossbar, shtab.admin.stats.
 #
 # Placeholders fournis (PlaceholderAPI) : %shtab_scoreboard_visible% et %shtab_bossbar_visible% (Enabled ou Disabled,
-# selon le choix du joueur).
+# selon le choix du joueur), %shtab_versions_min% et %shtab_versions_max% (versions de Minecraft acceptées par le
+# réseau, par exemple 1.19.4 et 26.4.1), %shtab_versions_min_short% et %shtab_versions_max_short% (1.19 et 26.4).
 #
 # Dans les textes :
 #   - placeholders PlaceholderAPI (%identifiant_paramètres%) et internes : %player%, %world%, %health%, %online%
 #     (joueurs connectés hors vanish), %vault-prefix% (préfixe LuckPerms ou Vault), %group% (groupe principal),
 #     %animation:<nom>% (animations.yml), %condition:<nom>% (section conditions). Une valeur rendue qui contient un %
 #     n'est jamais relue comme un placeholder.
+#   - versions acceptées par le réseau (section versions) : %versions-min% (1.19.4), %versions-max% (26.4.1),
+#     %versions-min-short% (1.19), %versions-max-short% (26.4). « 1.19 à 26.4 » s'écrit
+#     %versions-min-short% &7à %versions-max-short%.
 #   - couleurs : &a, &l…, &#RRGGBB, #RRGGBB, dégradé <#RRGGBB>texte</#RRGGBB> (couleur de début, couleur de fin),
 #     MiniMessage (<gradient:#a:#b>, <bold>…) avec components.minimessage-support.
 #   - tableau : « gauche||droite » met le texte de droite à la place du score (clients 1.20.3 et plus ; les clients plus
@@ -157,6 +161,18 @@ global-placeholders: []
 # Les placeholders sont lus sur le fil de SHTab, hors des fils du jeu. Ceux de cette liste sont lus sur le fil du
 # joueur (placeholders qui touchent au monde ou aux entités sans précaution) ; leur valeur arrive au tick suivant.
 sync-placeholders: []
+
+# Versions de Minecraft acceptées par le réseau (%versions-min%, %versions-max%…). Un relevé à part, hors des fils du
+# jeu, envoie un ping de statut à source (adresse:port du proxy) toutes les interval-minutes minutes et lit les numéros
+# de version du texte de version de la réponse (premier numéro : minimum, dernier : maximum). Si la source ne répond
+# pas ou n'a pas de numéro, la dernière plage connue reste ; avant tout relevé réussi, fallback-min et fallback-max.
+# Une ligne de console seulement quand la plage change ou quand la source devient injoignable.
+versions:
+  source: 127.0.0.1:25565
+  interval-minutes: 5
+  timeout-milliseconds: 3000
+  fallback-min: 1.19.4
+  fallback-max: 26.4.1
 
 # Fils de SHTab qui lisent les placeholders et envoient les paquets (1 à 4). Pris en compte au démarrage.
 refresh-threads: 1

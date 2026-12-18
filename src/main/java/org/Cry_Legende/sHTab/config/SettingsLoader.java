@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import org.Cry_Legende.sHTab.versions.VersionsProbe;
 import java.util.Map;
 import java.util.Set;
 
@@ -89,6 +90,12 @@ public final class SettingsLoader {
             warnings.add("config.yml refresh-threads : " + threads + " hors de 1 à 4, " + Math.max(1, Math.min(4, threads)) + " retenu");
         }
         s.refreshThreads = (int) Math.max(1, Math.min(4, threads));
+        Map<String, Object> vs = section(config, "versions");
+        long minutes = orDefault(number(vs, "interval-minutes"), 5L);
+        long timeout = orDefault(number(vs, "timeout-milliseconds"), 3000L);
+        s.versions = new VersionsProbe.Options(string(vs, "source", "127.0.0.1:25565"),
+                (int) Math.max(1, Math.min(1440, minutes)), (int) Math.max(200, Math.min(30000, timeout)),
+                string(vs, "fallback-min", "1.19.4"), string(vs, "fallback-max", "26.4.1"));
         Map<String, Replacements> replacements = new HashMap<>();
         Map<String, Object> outputs = section(config, "placeholder-output-replacements");
         if (outputs != null) {

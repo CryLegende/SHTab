@@ -15,6 +15,7 @@ import org.Cry_Legende.sHTab.player.Host;
 import org.Cry_Legende.sHTab.player.PlayerState;
 import org.Cry_Legende.sHTab.teams.PacketGuard;
 import org.Cry_Legende.sHTab.teams.TeamManager;
+import org.Cry_Legende.sHTab.versions.VersionsProbe;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -79,6 +80,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
     private ShTabExpansion expansion;
     private AutoCloseable permissionEvents;
     private volatile long lastPassError;
+    private VersionsProbe versionsProbe;
 
     @Override
     public void onEnable() {
@@ -90,13 +92,16 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
             }
         }
         stats = new Stats();
-        hooks = new Hooks(this::onlineCount);
+        versionsProbe = new VersionsProbe(new VersionsProbe.Options("127.0.0.1:25565", 5, 3000, "1.19.4", "26.4.1"),
+                m -> getLogger().info(m), m -> getLogger().warning(m));
+        hooks = new Hooks(this::onlineCount, versionsProbe::range);
         try {
             settings = loadSettings();
         } catch (ConfigError e) {
             getLogger().severe(e.file + " unreadable, nothing shown until it is fixed and /shtab reload is run: " + e.getMessage());
             settings = SettingsLoader.load(Map.of(), Map.of(), Map.of());
         }
+        versionsProbe.start(settings.versions);
         try {
             messages = loadMessages();
         } catch (ConfigError e) {
@@ -126,7 +131,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
             command.setTabCompleter(executor);
         }
         if (hooks.placeholderApi()) {
-            expansion = new ShTabExpansion(getPluginMeta().getVersion(), this::visible);
+            expansion = new ShTabExpansion(getPluginMeta().getVersion(), this::visible, versionsProbe::range);
             expansion.register();
         }
         try {
@@ -147,6 +152,9 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
 
     @Override
     public void onDisable() {
+        if (versionsProbe != null) {
+            versionsProbe.stop();
+        }
         if (refresher != null) {
             refresher.stop();
         }
@@ -300,6 +308,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
         boolean teamsBefore = settings.teams;
         settings = next;
         messages = nextMessages;
+        versionsProbe.start(next.versions);
         teams.options(options(next));
         guard.neverYield(next.neverYieldTeams);
         if (teamsBefore && !next.teams) {

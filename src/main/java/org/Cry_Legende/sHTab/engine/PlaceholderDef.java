@@ -19,8 +19,17 @@ public final class PlaceholderDef {
         ONLINE,
         VAULT_PREFIX,
         GROUP,
+        /** Plage de versions acceptées : {@code %versions-min%}, {@code %versions-max%} et leurs formes courtes. */
+        VERSIONS_MIN,
+        VERSIONS_MAX,
+        VERSIONS_MIN_SHORT,
+        VERSIONS_MAX_SHORT,
         /** {@code permission:<nœud>} dans une condition : "true" ou "false". */
-        PERMISSION
+        PERMISSION;
+
+        public boolean versions() {
+            return this == VERSIONS_MIN || this == VERSIONS_MAX || this == VERSIONS_MIN_SHORT || this == VERSIONS_MAX_SHORT;
+        }
     }
 
     /** Valeur fixe pour toute la session du joueur (son pseudo). */

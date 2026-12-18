@@ -23,10 +23,15 @@ public final class Hooks {
     private final boolean via;
     private final Perms perms;
     private final IntSupplier online;
+    private final java.util.function.Supplier<org.Cry_Legende.sHTab.versions.VersionRange> versions;
 
-    /** @param online joueurs connectés hors vanish ({@code %online%}) */
-    public Hooks(IntSupplier online) {
+    /**
+     * @param online   joueurs connectés hors vanish ({@code %online%})
+     * @param versions plage de versions acceptées ({@code %versions-min%}…)
+     */
+    public Hooks(IntSupplier online, java.util.function.Supplier<org.Cry_Legende.sHTab.versions.VersionRange> versions) {
         this.online = online;
+        this.versions = versions;
         this.papi = Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI");
         this.via = Bukkit.getPluginManager().isPluginEnabled("ViaVersion");
         this.perms = Perms.detect();
@@ -63,6 +68,10 @@ public final class Hooks {
             case WORLD -> player.getWorld().getName();
             case HEALTH -> String.valueOf((int) Math.ceil(player.getHealth()));
             case ONLINE -> String.valueOf(online.getAsInt());
+            case VERSIONS_MIN -> versions.get().min();
+            case VERSIONS_MAX -> versions.get().max();
+            case VERSIONS_MIN_SHORT -> versions.get().minShort();
+            case VERSIONS_MAX_SHORT -> versions.get().maxShort();
             case VAULT_PREFIX -> perms.prefix(player);
             case GROUP -> perms.group(player, primaryGroups);
             case PERMISSION -> player.hasPermission(def.identifier) ? "true" : "false";

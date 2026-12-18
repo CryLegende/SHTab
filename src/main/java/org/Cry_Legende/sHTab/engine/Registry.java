@@ -64,6 +64,10 @@ public final class Registry {
             case "online" -> PlaceholderDef.Kind.ONLINE;
             case "vault-prefix" -> PlaceholderDef.Kind.VAULT_PREFIX;
             case "group" -> PlaceholderDef.Kind.GROUP;
+            case "versions-min" -> PlaceholderDef.Kind.VERSIONS_MIN;
+            case "versions-max" -> PlaceholderDef.Kind.VERSIONS_MAX;
+            case "versions-min-short" -> PlaceholderDef.Kind.VERSIONS_MIN_SHORT;
+            case "versions-max-short" -> PlaceholderDef.Kind.VERSIONS_MAX_SHORT;
             default -> inner.indexOf('_') > 0 ? PlaceholderDef.Kind.PAPI : null;
         };
         if (kind == null) {
@@ -79,13 +83,14 @@ public final class Registry {
         long interval = switch (kind) {
             case PLAYER -> PlaceholderDef.STATIC;
             case GROUP, VAULT_PREFIX -> intervals.getOrDefault(text, permissionInterval);
+            case VERSIONS_MIN, VERSIONS_MAX, VERSIONS_MIN_SHORT, VERSIONS_MAX_SHORT -> intervals.getOrDefault(text, 10_000L);
             default -> intervals.getOrDefault(text, defaultInterval);
         };
         if (interval != PlaceholderDef.STATIC) {
             interval = Math.max(50, interval);
         }
         boolean sync = syncs.contains(text);
-        boolean global = !sync && (kind == PlaceholderDef.Kind.ONLINE || globals.contains(text));
+        boolean global = !sync && (kind == PlaceholderDef.Kind.ONLINE || kind.versions() || globals.contains(text));
         return add(text, kind, identifier, params, interval, global, sync);
     }
 

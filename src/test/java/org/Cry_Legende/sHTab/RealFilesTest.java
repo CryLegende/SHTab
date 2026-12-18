@@ -73,8 +73,8 @@ class RealFilesTest {
     void opaleLoadsWithoutWarning() {
         Settings s = load("opale");
         assertEquals(List.of(), s.warnings);
-        assertEquals(29, s.boards.size());
-        assertEquals(143, s.splitLines());
+        assertEquals(37, s.boards.size());
+        assertEquals(198, s.splitLines());
         assertEquals(4, s.barList.size());
         assertEquals(1, s.designs.size());
         assertTrue(s.headerFooter && s.tabNames && s.teams && s.bars && s.scoreboard);
@@ -200,8 +200,7 @@ class RealFilesTest {
             String text = read(dir(server).resolve("config.yml"));
             FusionYaml.Resultat r = FusionYaml.completer(text, jar, List.of(SettingsLoader.CONTENT));
             assertNull(r.erreur, server);
-            assertEquals(List.of("scoreboard-teams.never-yield-to-teams", "global-placeholders", "sync-placeholders",
-                    "refresh-threads"), r.ajouts, server);
+            assertEquals(List.of("versions"), r.ajouts, server);
             List<String> before = List.of(text.split("\\R", -1));
             List<String> after = List.of(r.texte.split("\\R", -1));
             int i = 0;
@@ -210,9 +209,9 @@ class RealFilesTest {
                     i++;
                 } else {
                     String t = line.strip();
-                    assertTrue(t.isEmpty() || t.startsWith("#") || t.equals("global-placeholders: []")
-                                    || t.equals("never-yield-to-teams:") || t.equals("- collideRule_")
-                                    || t.equals("sync-placeholders: []") || t.equals("refresh-threads: 1"),
+                    assertTrue(t.isEmpty() || t.startsWith("#") || t.equals("versions:") || t.startsWith("source: ")
+                                    || t.startsWith("interval-minutes: ") || t.startsWith("timeout-milliseconds: ")
+                                    || t.startsWith("fallback-m"),
                             server + " : ligne ajoutée inattendue « " + line + " »");
                 }
             }

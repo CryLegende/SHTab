@@ -24,7 +24,7 @@ SHTab affiche, pour chaque joueur :
 
 Les textes mêlent placeholders (PlaceholderAPI et internes), animations, conditions, codes `&`, couleurs hexadécimales, dégradés `<#RRGGBB>texte</#RRGGBB>` et MiniMessage.
 
-Prévu pour : **Opale · Lobby** (pas encore installé).
+Utilisé sur : **Opale · Lobby**.
 
 ## Fonctionnement
 
@@ -35,6 +35,7 @@ Prévu pour : **Opale · Lobby** (pas encore installé).
 - **Grades sans relecture inutile.** Avec LuckPerms, groupe principal, préfixe et permissions des conditions sont relus dès que LuckPerms annonce un changement (et au plus tard toutes les 10 secondes) ; sans lui, toutes les `permission-refresh-interval` ms.
 - **Tableau sans clignotement.** Seules les lignes changées partent. Clients 1.20.3 et plus : texte de chaque ligne et texte de droite à la place du score. Clients plus anciens (version lue par ViaVersion) : une équipe par ligne porte le texte (« gauche droite »), les chiffres rouges du jeu restent.
 - **Une valeur reste une valeur.** Un placeholder qui rend un texte contenant `%` n'est jamais relu comme un placeholder.
+- **Versions acceptées par le réseau.** Un relevé à part, hors des fils du jeu, envoie un ping de statut Minecraft (socket simple, sans NMS) à `versions.source` (`127.0.0.1:25565`, le proxy) toutes les `versions.interval-minutes` minutes et lit les numéros de version du texte de version de la réponse : le premier est le minimum, le dernier le maximum. Si la source ne répond pas ou n'a pas de numéro, la dernière plage connue reste ; avant tout relevé réussi, `fallback-min` et `fallback-max`. Une ligne de console seulement quand la plage change ou quand la source devient injoignable. Les textes écrivent « 1.19 à 26.4 » avec `%versions-min-short% &7à %versions-max-short%` : plus rien à retoucher à chaque version de Minecraft.
 - **Rechargement à chaud.** `/shtab reload` relit tout ; barres, tableaux et équipes suivent sans redémarrage (sauf `refresh-threads`, pris au démarrage). Un fichier illisible ne change rien (fichier et ligne donnés).
 
 ## Équipes et autres plugins
@@ -89,10 +90,12 @@ Reprise : un fichier `reprise/playerdata.yml` (listes `scoreboard-off` et `bossb
 
 | Placeholder | Valeur |
 |---|---|
+| `%shtab_versions_min%`, `%shtab_versions_max%` | Plus ancienne et plus récente version de Minecraft acceptées (`1.19.4`, `26.4.1`). |
+| `%shtab_versions_min_short%`, `%shtab_versions_max_short%` | Les mêmes sans le dernier nombre (`1.19`, `26.4`). |
 | `%shtab_scoreboard_visible%` | `Enabled` ou `Disabled` : choix du joueur pour le tableau. |
 | `%shtab_bossbar_visible%` | `Enabled` ou `Disabled` : choix du joueur pour les barres de boss. |
 
-Dans les textes de SHTab : `%player%`, `%world%`, `%health%`, `%online%` (joueurs connectés hors vanish), `%vault-prefix%`, `%group%`, `%animation:<nom>%`, `%condition:<nom>%`, et tous les placeholders PlaceholderAPI.
+Dans les textes de SHTab : `%player%`, `%world%`, `%health%`, `%online%` (joueurs connectés hors vanish), `%versions-min%`, `%versions-max%`, `%versions-min-short%`, `%versions-max-short%` (versions acceptées), `%vault-prefix%`, `%group%`, `%animation:<nom>%`, `%condition:<nom>%`, et tous les placeholders PlaceholderAPI.
 
 ## Configuration
 

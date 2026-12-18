@@ -76,6 +76,8 @@ public final class Settings {
     public List<String> warnings;
     /** Fils de SHTab qui lisent les placeholders et envoient les paquets (pris au démarrage seulement). */
     public int refreshThreads;
+    /** Relevé des versions acceptées (section {@code versions}) : source, intervalle, valeurs de secours. */
+    public org.Cry_Legende.sHTab.versions.VersionsProbe.Options versions;
 
     public PlaceholderDef player;
     public PlaceholderDef world;
