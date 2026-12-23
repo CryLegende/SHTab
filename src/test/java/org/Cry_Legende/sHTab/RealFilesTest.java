@@ -200,7 +200,8 @@ class RealFilesTest {
             String text = read(dir(server).resolve("config.yml"));
             FusionYaml.Resultat r = FusionYaml.completer(text, jar, List.of(SettingsLoader.CONTENT));
             assertNull(r.erreur, server);
-            assertEquals(List.of("versions"), r.ajouts, server);
+            // la copie locale a déjà la section « versions » une fois le serveur passé à la version qui l'apporte
+            assertEquals(text.contains("\nversions:") ? List.of() : List.of("versions"), r.ajouts, server);
             List<String> before = List.of(text.split("\\R", -1));
             List<String> after = List.of(r.texte.split("\\R", -1));
             int i = 0;

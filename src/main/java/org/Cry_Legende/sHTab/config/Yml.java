@@ -26,7 +26,7 @@ public final class Yml {
         LoaderOptions options = new LoaderOptions();
         options.setMaxAliasesForCollections(Integer.MAX_VALUE);
         options.setCodePointLimit(Integer.MAX_VALUE);
-        Object root = new Yaml(options).load(text);
+        Object root = new Yaml(options).load(FusionYaml.lecteur(text));
         if (root == null) {
             return new LinkedHashMap<>();
         }
