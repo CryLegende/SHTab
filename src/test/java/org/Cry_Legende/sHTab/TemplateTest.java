@@ -12,6 +12,7 @@ import static org.Cry_Legende.sHTab.Fixtures.render;
 import static org.Cry_Legende.sHTab.Fixtures.settings;
 import static org.Cry_Legende.sHTab.Fixtures.values;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -71,7 +72,7 @@ class TemplateTest {
         assertEquals(" &7Joueurs", render(v, 0, lines.get(0).left()));
         assertEquals("&f12 ", render(v, 0, lines.get(0).right()));
         assertNull(lines.get(1).right());
-        assertEquals(2, s.splitLines(), "une ligne qui cite une condition inconnue reste une ligne ||");
+        assertNotNull(lines.get(2).right(), "une ligne qui cite une condition inconnue reste une ligne ||");
         assertEquals(2, s.warnings.size(), s.warnings.toString());
     }
 

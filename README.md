@@ -58,8 +58,6 @@ api.isTeamsPaused(player);
 
 `/shtab scoreboard|bossbar on|off|toggle <joueur>` (console ou staff, depuis un menu de réglages par exemple) cache ou montre le tableau ou les barres d'un joueur. Avec `remember-toggle-choice`, le choix est gardé dans `bascules.yml` (par uuid). Les menus lisent l'état avec `%shtab_scoreboard_visible%` et `%shtab_bossbar_visible%`.
 
-Reprise : un fichier `reprise/playerdata.yml` (listes `scoreboard-off` et `bossbar-off`, pseudos ou uuid) est repris une fois au démarrage, puis renommé `playerdata.yml.importe` ; les pseudos deviennent des uuid à la connexion de chaque joueur.
-
 ## Dépendances
 
 - Obligatoire : `packetevents`
@@ -120,7 +118,7 @@ Java 25 et Maven :
 mvn clean package
 ```
 
-Le jar est généré dans `target/`.
+Le jar est généré dans `target/`. Pour contrôler les vrais fichiers d'un serveur avant de les poser : `mvn test -Dtest=RealFilesTest -Dshtab.configs=<dossier>`, où `<dossier>/<serveur>/plugins/SHTab` les contient.
 
 ---
 

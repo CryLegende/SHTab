@@ -164,8 +164,8 @@ class VersionsTest {
     }
 
     @Test
-    void tokensResolveInConfig() {
-        Settings s = SettingsLoader.load(Yml.parse("""
+    void tokensResolveInConfig() throws IOException {
+        Settings s = SettingsLoader.load(Yml.parse("config.yml", """
                 header-footer:
                   enabled: true
                   designs:

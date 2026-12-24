@@ -1,8 +1,6 @@
 package org.Cry_Legende.sHTab.config;
 
-import org.Cry_Legende.socle.FusionYaml;
-import org.yaml.snakeyaml.LoaderOptions;
-import org.yaml.snakeyaml.Yaml;
+import org.Cry_Legende.socle.FichierYaml;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -19,22 +17,9 @@ public final class Yml {
     private Yml() {
     }
 
-    /** Table du fichier ; une erreur de syntaxe sort avec sa ligne et sa colonne. */
-    public static Map<String, Object> parse(String text) {
-        if (!text.isEmpty() && text.charAt(0) == '﻿') {
-            text = text.substring(1);
-        }
-        LoaderOptions options = new LoaderOptions();
-        options.setMaxAliasesForCollections(Integer.MAX_VALUE);
-        options.setCodePointLimit(Integer.MAX_VALUE);
-        Object root = new Yaml(options).load(FusionYaml.lecteur(text));
-        if (root == null) {
-            return new LinkedHashMap<>();
-        }
-        if (!(root instanceof Map<?, ?> m)) {
-            throw new IllegalArgumentException("le fichier n'est pas une suite d'options");
-        }
-        return normalize(m);
+    /** Table du fichier {@code name} ; une erreur de syntaxe sort en français avec sa ligne. */
+    public static Map<String, Object> parse(String name, String text) throws FichierYaml.Illisible {
+        return normalize(FichierYaml.lire(name, text));
     }
 
     private static Map<String, Object> normalize(Map<?, ?> m) {

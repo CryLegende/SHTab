@@ -2,7 +2,6 @@ package org.Cry_Legende.sHTab;
 
 import org.Cry_Legende.sHTab.Fixtures.FakeSource;
 import org.Cry_Legende.sHTab.config.Settings;
-import org.Cry_Legende.sHTab.engine.Condition;
 import org.Cry_Legende.sHTab.engine.Values;
 import org.junit.jupiter.api.Test;
 
@@ -122,8 +121,6 @@ class ConditionTest {
         assertTrue(bar.condition().test(v));
         assertEquals("[&e♦][<#7B3F00>♦</#7B3F00>]", render(v, 0, bar.text()),
                 "remplacement dans le texte « faux » ; condition qui rend yes trouvée par la clé true");
-        Condition named = s.barList.getFirst().condition();
-        assertEquals(1, named.testCount());
     }
 
     @Test

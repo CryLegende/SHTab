@@ -9,6 +9,8 @@ import org.Cry_Legende.sHTab.engine.Renderer;
 import org.Cry_Legende.sHTab.engine.Source;
 import org.Cry_Legende.sHTab.engine.Values;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -40,11 +42,16 @@ final class Fixtures {
     }
 
     static Settings settings(String config) {
-        return SettingsLoader.load(Yml.parse(config), Map.of(), Map.of());
+        return settings(config, "", "");
     }
 
     static Settings settings(String config, String groups, String animations) {
-        return SettingsLoader.load(Yml.parse(config), Yml.parse(groups), Yml.parse(animations));
+        try {
+            return SettingsLoader.load(Yml.parse("config.yml", config), Yml.parse("groups.yml", groups),
+                    Yml.parse("animations.yml", animations));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     static Values values(Settings s, Source source) {

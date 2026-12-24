@@ -4,7 +4,8 @@ import com.github.retrooper.packetevents.PacketEvents;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.Cry_Legende.sHTab.api.SHTabAPI;
 import org.Cry_Legende.socle.FichierConfig;
-import org.Cry_Legende.socle.FusionYaml;
+import org.Cry_Legende.socle.FichierYaml;
+import org.Cry_Legende.socle.Socle;
 import org.Cry_Legende.sHTab.config.Settings;
 import org.Cry_Legende.sHTab.config.SettingsLoader;
 import org.Cry_Legende.sHTab.config.Yml;
@@ -33,12 +34,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.StandardOpenOption;
 import java.util.Collection;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -55,7 +54,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI {
 
-    /** Erreur de lecture d'un fichier : le fichier et la raison (ligne et colonne pour le YAML). */
+    /** Erreur de lecture d'un fichier : le fichier et la raison (avec la ligne pour le YAML). */
     static final class ConfigError extends Exception {
         final String file;
 
@@ -105,8 +104,8 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
         try {
             messages = loadMessages();
         } catch (ConfigError e) {
-            getLogger().severe(e.file + " unreadable, jar texts used: " + e.getMessage());
-            messages = new Messages(jarYaml("messages.yml"));
+            getLogger().severe(e.file + " illisible, textes du jar utilisés : " + e.getMessage());
+            messages = jarMessages();
         }
         logWarnings(settings);
 
@@ -117,10 +116,6 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
 
         toggles = new Toggles(getDataFolder(), getLogger());
         toggles.load();
-        int imported = toggles.importOnce(getDataFolder());
-        if (imported >= 0) {
-            getLogger().info("reprise/playerdata.yml imported: " + imported + " choice(s), file renamed playerdata.yml.importe");
-        }
 
         SHTabAPI.Holder.set(this);
         pm.registerEvents(this, this);
@@ -195,90 +190,51 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
     // ------------------------------------------------------------------ fichiers
 
     private Settings loadSettings() throws ConfigError {
-        Map<String, Object> config = parse("config.yml", completed("config.yml", SettingsLoader.CONTENT));
-        Map<String, Object> groups = parse("groups.yml", read("groups.yml"));
-        Map<String, Object> animations = parse("animations.yml", read("animations.yml"));
-        return SettingsLoader.load(config, groups, animations, hooks.permissionEvents());
+        // config.yml complété et vérifié par le socle, puis relu brut : le chargeur de Bukkit couperait ses clés aux points
+        load("config.yml", SettingsLoader.CONTENT);
+        return SettingsLoader.load(read("config.yml"), read("groups.yml"), read("animations.yml"), hooks.permissionEvents());
     }
 
     private Messages loadMessages() throws ConfigError {
-        try {
-            return new Messages(FichierConfig.charger(this, "messages.yml"));
-        } catch (IOException | InvalidConfigurationException e) {
-            throw new ConfigError("messages.yml", e.getMessage());
-        }
+        return new Messages(load("messages.yml"));
     }
 
-    private static Map<String, Object> parse(String name, String text) throws ConfigError {
+    private YamlConfiguration load(String name, String... content) throws ConfigError {
         try {
-            return Yml.parse(text);
-        } catch (RuntimeException e) {
-            throw new ConfigError(name, String.valueOf(e.getMessage()).replace('\n', ' '));
-        }
-    }
-
-    /** Texte du fichier du serveur (créé depuis le jar s'il manque). */
-    private String read(String name) throws ConfigError {
-        File file = new File(getDataFolder(), name);
-        if (!file.exists() && getResource(name) != null) {
-            saveResource(name, false);
-        }
-        try {
-            return file.exists() ? Files.readString(file.toPath(), StandardCharsets.UTF_8) : "";
+            return FichierConfig.charger(this, name, content);
+        } catch (InvalidConfigurationException e) {
+            // La cause dit la même chose sans le nom du fichier, donné à part
+            throw new ConfigError(name, (e.getCause() == null ? e : e.getCause()).getMessage());
         } catch (IOException e) {
             throw new ConfigError(name, e.getMessage());
         }
     }
 
-    /**
-     * Texte du fichier du serveur, complété des options nouvelles du jar (rien d'autre n'est touché : valeurs,
-     * commentaires, marqueurs). Le fichier n'est réécrit que s'il y a quelque chose à ajouter.
-     */
-    private String completed(String name, String... content) throws ConfigError {
-        String text = read(name);
-        parse(name, text);
-        String jar = jarText(name);
-        if (jar == null) {
-            return text;
-        }
-        FusionYaml.Resultat r = FusionYaml.completer(text, jar, List.of(content));
-        if (r.erreur != null) {
-            getLogger().warning(name + ": new options not added (" + r.erreur + "), their jar values apply");
-            return text;
-        }
-        if (r.ajouts.isEmpty()) {
-            return text;
+    /** Table brute du fichier du serveur (créé depuis le jar s'il manque). */
+    private Map<String, Object> read(String name) throws ConfigError {
+        File file = new File(getDataFolder(), name);
+        if (!file.exists()) {
+            saveResource(name, false);
         }
         try {
-            Files.writeString(new File(getDataFolder(), name).toPath(), r.texte, StandardCharsets.UTF_8,
-                    StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
-            getLogger().info(name + ": " + r.ajouts.size() + " new option(s) added: " + String.join(", ", r.ajouts));
-            return r.texte;
+            return Yml.parse(name, Files.readString(file.toPath(), StandardCharsets.UTF_8));
+        } catch (FichierYaml.Illisible e) {
+            throw new ConfigError(name, (e.ligne() > 0 ? "ligne " + e.ligne() + " : " : "") + e.probleme());
+        } catch (CharacterCodingException e) {
+            throw new ConfigError(name, "pas enregistré en UTF-8, ses accents sont illisibles");
         } catch (IOException e) {
-            getLogger().warning(name + ": not writable (" + e.getMessage() + "), jar values apply to the new options");
-            return text;
+            throw new ConfigError(name, e.getMessage());
         }
     }
 
-    private String jarText(String name) {
-        try (InputStream in = getResource(name)) {
-            return in == null ? null : new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            return null;
-        }
-    }
-
-    private YamlConfiguration jarYaml(String name) {
+    private static Messages jarMessages() {
         YamlConfiguration y = new YamlConfiguration();
-        String text = jarText(name);
-        if (text != null) {
-            try {
-                y.loadFromString(text);
-            } catch (InvalidConfigurationException ignored) {
-                // fichier du jar toujours valide
-            }
+        try {
+            y.loadFromString(FichierYaml.duJar("messages.yml"));
+        } catch (IOException | InvalidConfigurationException ignored) {
+            // fichier du jar toujours valide
         }
-        return y;
+        return new Messages(y);
     }
 
     private void logWarnings(Settings s) {

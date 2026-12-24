@@ -19,9 +19,8 @@ import java.util.logging.Logger;
 
 /**
  * Choix des joueurs (tableau et barres affichés ou non), gardés par uuid dans {@code bascules.yml} : seuls ceux qui
- * diffèrent du réglage par défaut y sont. Reprise unique de {@code reprise/playerdata.yml} (listes
- * {@code scoreboard-off} et {@code bossbar-off}, pseudos ou uuid) : les uuid sont repris tout de suite, les pseudos à la
- * prochaine connexion du joueur ; le fichier devient ensuite {@code playerdata.yml.importe}.
+ * diffèrent du réglage par défaut y sont. Un pseudo de {@code pseudos-en-attente} devient un uuid à la prochaine connexion du
+ * joueur.
  */
 public final class Toggles {
 
@@ -58,7 +57,7 @@ public final class Toggles {
             return;
         }
         try {
-            Map<String, Object> m = Yml.parse(Files.readString(file.toPath(), StandardCharsets.UTF_8));
+            Map<String, Object> m = Yml.parse(file.getName(), Files.readString(file.toPath(), StandardCharsets.UTF_8));
             for (Feature f : Feature.values()) {
                 readUuids(Yml.strings(m, f.key + "-off"), off.get(f));
                 readUuids(Yml.strings(m, f.key + "-on"), on.get(f));
@@ -81,45 +80,7 @@ public final class Toggles {
         }
     }
 
-    /**
-     * Reprise unique : {@code reprise/playerdata.yml} lu puis renommé {@code .importe}. Rend le nombre d'entrées
-     * reprises (-1 : pas de fichier).
-     */
-    public int importOnce(File dataFolder) {
-        File source = new File(new File(dataFolder, "reprise"), "playerdata.yml");
-        if (!source.isFile()) {
-            return -1;
-        }
-        int count = 0;
-        try {
-            Map<String, Object> m = Yml.parse(Files.readString(source.toPath(), StandardCharsets.UTF_8));
-            for (Feature f : Feature.values()) {
-                for (String entry : Yml.strings(m, f.key + "-off")) {
-                    String e = entry.trim();
-                    if (e.isEmpty()) {
-                        continue;
-                    }
-                    try {
-                        UUID id = UUID.fromString(e);
-                        off.get(f).add(id);
-                        on.get(f).remove(id);
-                    } catch (IllegalArgumentException notUuid) {
-                        pendingNames.get(f).add(e.toLowerCase(Locale.ROOT));
-                    }
-                    count++;
-                }
-            }
-            save();
-            Files.move(source.toPath(), new File(source.getParentFile(), "playerdata.yml.importe").toPath(),
-                    StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException | RuntimeException e) {
-            log.warning("reprise/playerdata.yml not imported (" + e.getMessage() + "), it stays for the next start");
-            return -1;
-        }
-        return count;
-    }
-
-    /** Choix du joueur ; un pseudo en attente de la reprise devient son uuid. Rend vrai si affiché. */
+    /** Choix du joueur ; un pseudo en attente devient son uuid. Rend vrai si affiché. */
     public boolean visible(Feature f, UUID id, String name, boolean hiddenByDefault) {
         if (name != null && !pendingNames.get(f).isEmpty() && pendingNames.get(f).remove(name.toLowerCase(Locale.ROOT))) {
             off.get(f).add(id);
@@ -162,7 +123,7 @@ public final class Toggles {
                 pending |= !pendingNames.get(f).isEmpty();
             }
             if (pending) {
-                b.append("# Pseudos de la reprise pas encore revenus : changés en uuid à leur connexion.\npseudos-en-attente:\n");
+                b.append("# Pseudos pas encore revenus : changés en uuid à leur connexion.\npseudos-en-attente:\n");
                 for (Feature f : Feature.values()) {
                     List<String> names = new ArrayList<>(new TreeSet<>(pendingNames.get(f)));
                     b.append("  ").append(f.key).append("-off:");
