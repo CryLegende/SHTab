@@ -121,6 +121,9 @@ final class ShTabCommand implements TabExecutor {
         boolean on = plugin.toggle(target, feature, wanted);
         if (!silent) {
             m.send(target, key + "-toggle-" + (on ? "on" : "off"));
+            if (sender instanceof Player && sender != target) {
+                m.send(sender, "toggle-other", "player", target.getName(), "feature", key, "state", on ? "on" : "off");
+            }
         }
     }
 

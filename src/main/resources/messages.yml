@@ -10,6 +10,8 @@ scoreboard-toggle-on: '&7&l« &e&lSH &8&l» &7Scoreboard activé'
 scoreboard-toggle-off: '&7&l« &e&lSH &8&l» &7Scoreboard désactivé'
 bossbar-toggle-on: '&7&l« &e&lSH &8&l» &7Bossbar activée'
 bossbar-toggle-off: '&7&l« &e&lSH &8&l» &7Bossbar désactivée'
+# Au membre du staff qui change l'affichage d'un autre joueur (%feature% : scoreboard ou bossbar, %state% : on ou off)
+toggle-other: '&7&l« &e&lSH &8&l» &f%player% &7: %feature% %state%'
 stats: '&7SHTab sur &f%seconds% s&7, &f%players% &7joueur(s) (&f%legacy% &7anciens clients). Fil(s) de SHTab (&f%threads%&7) : &f%us% µs &7par joueur et par seconde, dont &f%placeholders% µs &7de placeholders (200 joueurs : &f%load200% %&7 d''un fil). Fils du jeu : &f%game% µs &7par joueur et par seconde (200 joueurs : &f%game200% ms &7par tick). &f%packets% &7paquets, &f%passes% &7passages, &f%evaluations% &7lectures de placeholder par joueur et par seconde.'
 stats-packets: '&7Paquets par joueur et par seconde : en-tête &f%header%&7, noms &f%names%&7, équipes &f%teams%&7, tableau &f%scoreboard%&7, barres &f%bossbar%&7. Depuis le démarrage : retraits d''équipe impossibles ôtés &f%stripped%&7, joueurs rendus par l''équipe d''un autre plugin &f%rejoined%&7.'
 stats-placeholders-header: '&7Placeholders les plus coûteux depuis l''appel précédent (lectures, µs par lecture, ms en tout) :'
