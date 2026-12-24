@@ -119,6 +119,8 @@ Java 25 et Maven :
 mvn clean package
 ```
 
+Le pom parent et les classes communes viennent de [SHSocle](https://github.com/CryLegende/SHSocle) : `mvn install` dans son dossier avant la première compilation.
+
 Le jar est généré dans `target/`. Pour contrôler les vrais fichiers d'un serveur avant de les poser : `mvn test -Dtest=RealFilesTest -Dshtab.configs=<dossier>`, où `<dossier>/<serveur>/plugins/SHTab` les contient.
 
 ---
