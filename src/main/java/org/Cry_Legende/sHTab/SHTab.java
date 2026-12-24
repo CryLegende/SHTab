@@ -85,12 +85,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
         stats = new Stats();
         versionsProbe = new VersionsProbe(VersionsProbe.Options.DEFAULTS, m -> getLogger().info(m), m -> getLogger().warning(m));
         hooks = new Hooks(this::onlineCount, versionsProbe::range);
-        try {
-            settings = loadSettings();
-        } catch (ConfigError e) {
-            getLogger().severe(e.file + " illisible, rien n'est affiché tant qu'il n'est pas corrigé (puis /shtab reload) : " + e.getMessage());
-            settings = SettingsLoader.load(Map.of(), Map.of(), Map.of());
-        }
+        settings = startSettings();
         versionsProbe.start(settings.versions);
         try {
             messages = loadMessages();
@@ -184,6 +179,26 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
         // config.yml complété et vérifié par le socle, puis relu brut : le chargeur de Bukkit couperait ses clés aux points
         load("config.yml", SettingsLoader.CONTENT);
         return SettingsLoader.load(read("config.yml"), read("groups.yml"), read("animations.yml"), hooks.permissionEvents());
+    }
+
+    /** Au démarrage : sans config.yml rien n'est affiché ; sans groups.yml ou animations.yml, tout le reste l'est. */
+    private Settings startSettings() {
+        try {
+            load("config.yml", SettingsLoader.CONTENT);
+            return SettingsLoader.load(read("config.yml"), readOrNothing("groups.yml"), readOrNothing("animations.yml"), hooks.permissionEvents());
+        } catch (ConfigError e) {
+            getLogger().severe(e.file + " illisible, rien n'est affiché tant qu'il n'est pas corrigé (puis /shtab reload) : " + e.getMessage());
+            return SettingsLoader.load(Map.of(), Map.of(), Map.of());
+        }
+    }
+
+    private Map<String, Object> readOrNothing(String name) {
+        try {
+            return read(name);
+        } catch (ConfigError e) {
+            getLogger().severe(name + " illisible, le reste s'affiche sans lui jusqu'à la correction (puis /shtab reload) : " + e.getMessage());
+            return Map.of();
+        }
     }
 
     private Messages loadMessages() throws ConfigError {
