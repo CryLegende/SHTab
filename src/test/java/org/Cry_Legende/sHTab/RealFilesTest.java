@@ -1,7 +1,7 @@
 package org.Cry_Legende.sHTab;
 
 import org.Cry_Legende.sHTab.Fixtures.FakeSource;
-import org.Cry_Legende.sHTab.config.FusionYaml;
+import org.Cry_Legende.socle.FusionYaml;
 import org.Cry_Legende.sHTab.config.Groups;
 import org.Cry_Legende.sHTab.config.Settings;
 import org.Cry_Legende.sHTab.config.SettingsLoader;

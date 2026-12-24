@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHTab.config;
 
+import org.Cry_Legende.socle.FusionYaml;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 

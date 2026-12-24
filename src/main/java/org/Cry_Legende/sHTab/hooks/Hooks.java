@@ -2,6 +2,7 @@ package org.Cry_Legende.sHTab.hooks;
 
 import org.Cry_Legende.sHTab.engine.PlaceholderDef;
 import org.Cry_Legende.sHTab.engine.Source;
+import org.Cry_Legende.socle.ViaSupport;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.metadata.MetadataValue;
