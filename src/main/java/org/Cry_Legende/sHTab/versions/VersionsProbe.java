@@ -26,10 +26,9 @@ public final class VersionsProbe {
 
     /** Réglages du relevé. */
     public record Options(String source, int intervalMinutes, int timeoutMillis, String fallbackMin, String fallbackMax) {
+        /** Réglages du config.yml du jar, pour ce qui manque ou n'est pas lisible. */
+        public static final Options DEFAULTS = new Options("127.0.0.1:25565", 5, 3000, "1.19.4", "26.4.1");
     }
-
-    private static final String DEFAULT_MIN = "1.19.4";
-    private static final String DEFAULT_MAX = "26.4.1";
 
     private final Consumer<String> info;
     private final Consumer<String> warning;
@@ -48,7 +47,8 @@ public final class VersionsProbe {
     }
 
     private static VersionRange fallback(Options o) {
-        return new VersionRange(VersionRange.valid(o.fallbackMin(), DEFAULT_MIN), VersionRange.valid(o.fallbackMax(), DEFAULT_MAX));
+        return new VersionRange(VersionRange.valid(o.fallbackMin(), Options.DEFAULTS.fallbackMin()),
+                VersionRange.valid(o.fallbackMax(), Options.DEFAULTS.fallbackMax()));
     }
 
     /** Plage connue (celle du dernier relevé réussi, sinon la valeur de secours). */
@@ -90,19 +90,19 @@ public final class VersionsProbe {
         try {
             VersionRange read = query(o.source(), o.timeoutMillis());
             if (read == null) {
-                failed(o, "no version number in the status text");
+                failed(o, "aucun numéro de version dans sa réponse");
                 return;
             }
             everRead = true;
             if (!reachable) {
                 reachable = true;
-                info.accept("Versions source " + o.source() + " reachable again");
+                info.accept("Versions acceptées : " + o.source() + " répond de nouveau");
             }
             VersionRange before = range;
             if (!read.equals(before)) {
                 range = read;
-                info.accept("Accepted versions: " + read.min() + " to " + read.max()
-                        + (before == null ? "" : " (was " + before.min() + " to " + before.max() + ")"));
+                info.accept("Versions acceptées : " + read.min() + " à " + read.max()
+                        + (before == null ? "" : " (avant : " + before.min() + " à " + before.max() + ")"));
             }
         } catch (IOException | RuntimeException e) {
             failed(o, e.toString());
@@ -112,8 +112,8 @@ public final class VersionsProbe {
     private void failed(Options o, String why) {
         if (reachable) {
             reachable = false;
-            warning.accept("Versions source " + o.source() + " unusable (" + why + "), last known range kept: "
-                    + range.min() + " to " + range.max());
+            warning.accept("Versions acceptées : pas de réponse utilisable de " + o.source() + " (" + why + "), dernière plage connue gardée : "
+                    + range.min() + " à " + range.max());
         }
     }
 
@@ -128,7 +128,7 @@ public final class VersionsProbe {
             try {
                 port = Integer.parseInt(host.substring(colon + 1));
             } catch (NumberFormatException e) {
-                throw new IOException("invalid port in " + source);
+                throw new IOException("port illisible dans « " + source + " »");
             }
             host = host.substring(0, colon);
         }
@@ -155,14 +155,14 @@ public final class VersionsProbe {
 
             int length = readVarInt(in);
             if (length < 2 || length > 1 << 20) {
-                throw new IOException("bad status packet length " + length);
+                throw new IOException("réponse de " + length + " octets");
             }
             if (readVarInt(in) != 0x00) {
-                throw new IOException("not a status response");
+                throw new IOException("la réponse n'est pas un statut");
             }
             int size = readVarInt(in);
             if (size < 1 || size > 1 << 20) {
-                throw new IOException("bad status text length " + size);
+                throw new IOException("texte de statut de " + size + " octets");
             }
             byte[] json = new byte[size];
             in.readFully(json);
@@ -206,6 +206,6 @@ public final class VersionsProbe {
                 return result;
             }
         }
-        throw new IOException("VarInt too long");
+        throw new IOException("nombre trop long dans la réponse");
     }
 }

@@ -110,17 +110,4 @@ public final class Settings {
     public boolean scoreboardHiddenByDefault;
     public long scoreboardJoinDelay;
     public List<Board> boards;
-
-    /** Nombre de lignes {@code ||} de tous les tableaux (diagnostic). */
-    public int splitLines() {
-        int n = 0;
-        for (Board b : boards) {
-            for (Line l : b.lines()) {
-                if (l.right() != null) {
-                    n++;
-                }
-            }
-        }
-        return n;
-    }
 }

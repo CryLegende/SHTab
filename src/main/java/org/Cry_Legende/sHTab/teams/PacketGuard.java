@@ -91,12 +91,6 @@ public final class PacketGuard extends PacketListenerAbstract {
         viewers.remove(viewer);
     }
 
-    /** Équipe d'un autre plugin qui tient ce pseudo chez ce joueur, ou null (diagnostic). */
-    public String heldBy(UUID viewer, String name) {
-        Viewer v = viewers.get(viewer);
-        return v == null ? null : v.teams.heldBy(name);
-    }
-
     /** Notre tableau est affiché (action pour le réafficher) ou retiré (null) chez ce joueur. */
     public void sidebar(UUID viewer, Runnable redisplay) {
         Viewer v = viewers.computeIfAbsent(viewer, id -> new Viewer());

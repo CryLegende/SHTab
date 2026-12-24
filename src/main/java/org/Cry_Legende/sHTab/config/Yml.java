@@ -50,10 +50,6 @@ public final class Yml {
         return v instanceof Map<?, ?> ? (Map<String, Object>) v : null;
     }
 
-    public static boolean has(Map<String, Object> m, String key) {
-        return m != null && m.containsKey(key);
-    }
-
     public static String string(Map<String, Object> m, String key, String def) {
         Object v = m == null ? null : m.get(key);
         if (v == null || v instanceof Map || v instanceof List) {

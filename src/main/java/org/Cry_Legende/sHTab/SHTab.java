@@ -28,8 +28,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.permissions.Permission;
-import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
@@ -83,21 +81,14 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
 
     @Override
     public void onEnable() {
-        // Chargement à chaud : les permissions du plugin.yml ne sont pas enregistrées d'elles-mêmes
-        PluginManager pm = getServer().getPluginManager();
-        for (Permission p : getPluginMeta().getPermissions()) {
-            if (pm.getPermission(p.getName()) == null) {
-                pm.addPermission(p);
-            }
-        }
+        Socle.demarrer(this);
         stats = new Stats();
-        versionsProbe = new VersionsProbe(new VersionsProbe.Options("127.0.0.1:25565", 5, 3000, "1.19.4", "26.4.1"),
-                m -> getLogger().info(m), m -> getLogger().warning(m));
+        versionsProbe = new VersionsProbe(VersionsProbe.Options.DEFAULTS, m -> getLogger().info(m), m -> getLogger().warning(m));
         hooks = new Hooks(this::onlineCount, versionsProbe::range);
         try {
             settings = loadSettings();
         } catch (ConfigError e) {
-            getLogger().severe(e.file + " unreadable, nothing shown until it is fixed and /shtab reload is run: " + e.getMessage());
+            getLogger().severe(e.file + " illisible, rien n'est affiché tant qu'il n'est pas corrigé (puis /shtab reload) : " + e.getMessage());
             settings = SettingsLoader.load(Map.of(), Map.of(), Map.of());
         }
         versionsProbe.start(settings.versions);
@@ -118,7 +109,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
         toggles.load();
 
         SHTabAPI.Holder.set(this);
-        pm.registerEvents(this, this);
+        getServer().getPluginManager().registerEvents(this, this);
         PluginCommand command = getCommand("shtab");
         if (command != null) {
             ShTabCommand executor = new ShTabCommand(this);
@@ -137,7 +128,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
                 }
             });
         } catch (RuntimeException | LinkageError e) {
-            getLogger().warning("LuckPerms events unavailable, groups and prefixes are polled: " + e);
+            getLogger().warning("LuckPerms ne prévient pas de ses changements, grades et préfixes sont relus toutes les 10 secondes : " + e);
         }
         refresher = new Refresher(settings.refreshThreads, states.values(), this::runPass, this::refresherFailure);
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -258,7 +249,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
             next = loadSettings();
             nextMessages = loadMessages();
         } catch (ConfigError e) {
-            getLogger().severe("Reload cancelled, " + e.file + " unreadable (the previous configuration stays): " + e.getMessage());
+            getLogger().severe("Rechargement annulé, " + e.file + " illisible (l'ancienne configuration reste) : " + e.getMessage());
             return new String[]{e.file, e.getMessage()};
         }
         boolean teamsBefore = settings.teams;
@@ -381,7 +372,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
             long now = System.currentTimeMillis();
             if (now - lastPassError > 60_000) {
                 lastPassError = now;
-                getLogger().log(java.util.logging.Level.WARNING, "Update of " + s.player.getName() + " failed", e);
+                getLogger().log(java.util.logging.Level.WARNING, "Mise à jour de l'affichage de " + s.player.getName() + " en échec", e);
             }
         } finally {
             stats.pass(System.nanoTime() - start, s.lastEvaluations(), s.lastEvaluationNanos());
@@ -392,7 +383,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
         long now = System.currentTimeMillis();
         if (now - lastPassError > 60_000) {
             lastPassError = now;
-            getLogger().log(java.util.logging.Level.WARNING, "Refresher round failed", t);
+            getLogger().log(java.util.logging.Level.WARNING, "Passage des joueurs en échec", t);
         }
     }
 
@@ -412,7 +403,7 @@ public final class SHTab extends JavaPlugin implements Host, Listener, SHTabAPI 
                     long now = System.currentTimeMillis();
                     if (now - lastPassError > 60_000) {
                         lastPassError = now;
-                        getLogger().log(java.util.logging.Level.WARNING, "Task for " + player.getName() + " failed", e);
+                        getLogger().log(java.util.logging.Level.WARNING, "Tâche en échec pour " + player.getName(), e);
                     }
                 } finally {
                     stats.gameThread(System.nanoTime() - start);

@@ -31,10 +31,6 @@ public final class Animation {
         return frames.length <= 1 ? Long.MAX_VALUE : (t / interval + 1) * interval;
     }
 
-    public int frameCount() {
-        return frames.length;
-    }
-
     public long interval() {
         return interval;
     }

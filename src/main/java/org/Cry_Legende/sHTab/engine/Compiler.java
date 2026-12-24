@@ -71,10 +71,6 @@ public final class Compiler {
         return animations.size();
     }
 
-    public Map<String, Animation> animationMap() {
-        return animations;
-    }
-
     /** Condition nommée (compilée à la demande) ; null si elle n'existe pas ou boucle sur elle-même. */
     public Condition condition(String name, String where) {
         Condition c = conditions.get(name);

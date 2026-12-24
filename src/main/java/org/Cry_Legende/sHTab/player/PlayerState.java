@@ -744,7 +744,7 @@ public final class PlayerState {
             return BossBar.Color.valueOf(key);
         } catch (IllegalArgumentException e) {
             if (BAD_BAR_VALUES.add("color:" + key)) {
-                host.logger().warning("Boss bar colour '" + raw + "' unknown (PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE), PURPLE used");
+                host.logger().warning("Barre de boss : couleur « " + raw + " » inconnue (PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE), PURPLE à la place");
             }
             return BossBar.Color.PURPLE;
         }
@@ -765,7 +765,7 @@ public final class PlayerState {
                 return BossBar.Overlay.NOTCHED_20;
             default:
                 if (BAD_BAR_VALUES.add("style:" + key)) {
-                    host.logger().warning("Boss bar style '" + raw + "' unknown (PROGRESS, NOTCHED_6, NOTCHED_10, NOTCHED_12, NOTCHED_20), PROGRESS used");
+                    host.logger().warning("Barre de boss : style « " + raw + " » inconnu (PROGRESS, NOTCHED_6, NOTCHED_10, NOTCHED_12, NOTCHED_20), PROGRESS à la place");
                 }
                 return BossBar.Overlay.PROGRESS;
         }
@@ -879,12 +879,5 @@ public final class PlayerState {
             player.playerListName(null);
             tabNameSet = false;
         }
-    }
-
-    /** Nom d'affichage du tableau choisi (diagnostic), null si aucun. */
-    public String boardName() {
-        Settings s = settings;
-        int i = boardIndex;
-        return s == null || i < 0 || i >= s.boards.size() ? null : s.boards.get(i).name();
     }
 }

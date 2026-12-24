@@ -103,12 +103,4 @@ public final class Condition {
     void render(Values v, StringBuilder out) {
         v.nested(test(v) ? yes : no, out);
     }
-
-    public int testCount() {
-        return tests.length;
-    }
-
-    public boolean isOr() {
-        return or;
-    }
 }

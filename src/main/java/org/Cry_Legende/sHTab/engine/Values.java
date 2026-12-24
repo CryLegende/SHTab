@@ -303,11 +303,6 @@ public final class Values {
         }
     }
 
-    /** Valeur gardée d'un placeholder, sans relecture (tests, diagnostic). */
-    public String cached(PlaceholderDef d) {
-        return value[d.id];
-    }
-
     /** Nombre de lectures faites depuis la création. */
     public long evaluations() {
         return evaluations;

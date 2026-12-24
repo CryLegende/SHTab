@@ -269,14 +269,6 @@ public final class TeamManager {
         }
     }
 
-    /** Nom d'équipe actuel du joueur (null : aucun), pour le diagnostic. */
-    public String teamOf(Player player) {
-        synchronized (lock) {
-            Subject s = subjects.get(player.getUniqueId());
-            return s == null ? null : s.team;
-        }
-    }
-
     private Subject subject(Player player) {
         return subjects.computeIfAbsent(player.getUniqueId(), id -> new Subject(id, player.getName()));
     }

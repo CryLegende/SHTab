@@ -39,8 +39,4 @@ public final class Element {
         invalidate();
         last = null;
     }
-
-    public boolean neverRendered() {
-        return rendered < 0;
-    }
 }
