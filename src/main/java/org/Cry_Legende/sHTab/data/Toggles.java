@@ -41,6 +41,8 @@ public final class Toggles {
     private final Map<Feature, Set<UUID>> on = new ConcurrentHashMap<>();
     private final Map<Feature, Set<String>> pendingNames = new ConcurrentHashMap<>();
     private final Object saveLock = new Object();
+    /** Fichier illisible au démarrage : il n'est plus réécrit, les choix qu'il contient seraient perdus. */
+    private boolean unreadable;
 
     public Toggles(File dataFolder, Logger log) {
         this.file = new File(dataFolder, "bascules.yml");
@@ -66,7 +68,9 @@ public final class Toggles {
                 }
             }
         } catch (IOException | RuntimeException e) {
-            log.warning("bascules.yml unreadable (" + e.getMessage() + "), every player starts with the defaults");
+            unreadable = true;
+            log.warning("bascules.yml illisible, les choix des joueurs reviennent au réglage par défaut et les nouveaux ne sont pas"
+                    + " enregistrés. Corrigez-le (ou supprimez-le) puis redémarrez : " + e.getMessage());
         }
     }
 
@@ -112,6 +116,9 @@ public final class Toggles {
 
     /** Écrit le fichier (une écriture à la fois). */
     public void save() {
+        if (unreadable) {
+            return;
+        }
         synchronized (saveLock) {
             StringBuilder b = new StringBuilder("# Choix des joueurs (tableau, barres de boss) qui diffèrent du réglage par défaut.\n");
             for (Feature f : Feature.values()) {
@@ -143,7 +150,7 @@ public final class Toggles {
                 Files.writeString(tmp.toPath(), b.toString(), StandardCharsets.UTF_8);
                 Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (IOException e) {
-                log.warning("bascules.yml not saved: " + e.getMessage());
+                log.warning("bascules.yml non enregistré : " + e.getMessage());
             }
         }
     }
