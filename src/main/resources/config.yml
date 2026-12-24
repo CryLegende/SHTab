@@ -43,7 +43,8 @@
 # ====================================================================================================================
 
 # En-tête et pied de la liste des joueurs : le premier design dont la display-condition est vraie (sans condition :
-# toujours vraie). header et footer : une ligne par élément.
+# toujours vraie). header et footer : une ligne par élément, sans animation (chaque image renverrait tout l'en-tête et tout
+# le pied à chaque joueur).
 header-footer:
   enabled: true
   designs:
@@ -56,7 +57,7 @@ header-footer:
       footer:
       - ''
       - '&f%online% &7joueurs en ligne'
-      - '%animation:site%'
+      - '&7Site &fmonserveur.fr'
 
 # Nom de chaque joueur dans la liste : tabprefix + customtabname + tabsuffix de groups.yml.
 # disable-condition : vraie, le nom reste celui du jeu.
@@ -103,7 +104,7 @@ bossbar:
       display-condition: permission:shtab.admin
 
 # Tableaux sur le côté de l'écran : le premier dont la display-condition est vraie s'affiche (sans condition : toujours
-# vraie, à mettre en dernier). title, lines (15 lignes au plus visibles). delay-on-join-milliseconds : attente avant le
+# vraie, à mettre en dernier). title, lines (le jeu montre 15 lignes au plus). delay-on-join-milliseconds : attente avant le
 # premier affichage.
 scoreboard:
   enabled: true
@@ -155,7 +156,8 @@ placeholder-refresh-intervals:
   '%server_time_H%': 60000
 
 # Placeholders qui valent la même chose pour tous les joueurs (votes, joueurs du réseau…) : lus une seule fois par
-# intervalle pour tout le serveur au lieu d'une fois par joueur. Exemple : ['%shcalc_joueurs_reseau%']
+# intervalle pour tout le serveur au lieu d'une fois par joueur. Un par ligne, par exemple :
+# - '%shcalc_joueurs_reseau%'
 global-placeholders: []
 
 # Les placeholders sont lus sur le fil de SHTab, hors des fils du jeu. Ceux de cette liste sont lus sur le fil du

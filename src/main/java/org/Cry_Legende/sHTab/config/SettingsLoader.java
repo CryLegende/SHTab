@@ -8,6 +8,7 @@ import org.Cry_Legende.sHTab.engine.Replacements;
 import org.Cry_Legende.sHTab.engine.Template;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -24,9 +25,9 @@ import static org.Cry_Legende.sHTab.config.Yml.string;
 import static org.Cry_Legende.sHTab.config.Yml.strings;
 
 /**
- * Lit {@code config.yml}, {@code groups.yml} et {@code animations.yml} (déjà en tables) et compile tout. Les sections
- * et options que le plugin ne gère pas sont ignorées sans un mot ; les vraies erreurs (animation inconnue, couleur de
- * barre invalide…) vont dans {@link Settings#warnings}.
+ * Lit {@code config.yml}, {@code groups.yml} et {@code animations.yml} (déjà en tables) et compile tout. Ce qui ne peut pas
+ * marcher comme c'est écrit (option inconnue d'un tableau, animation inconnue, couleur de barre invalide…) va dans
+ * {@link Settings#warnings}.
  */
 public final class SettingsLoader {
 
@@ -34,6 +35,8 @@ public final class SettingsLoader {
     public static final String[] CONTENT = {"header-footer.designs", "scoreboard.scoreboards", "bossbar.bars",
             "conditions", "placeholder-output-replacements", "placeholder-refresh-intervals"};
 
+    /** Lignes d'un tableau que le jeu montre ; les suivantes ne s'affichent jamais. */
+    private static final int BOARD_LINES = 15;
     private static final Set<String> BAR_COLORS = Set.of("PINK", "BLUE", "RED", "GREEN", "YELLOW", "PURPLE", "WHITE");
     private static final Set<String> BAR_STYLES = Set.of("PROGRESS", "NOTCHED_6", "NOTCHED_10", "NOTCHED_12", "NOTCHED_20");
 
@@ -133,6 +136,7 @@ public final class SettingsLoader {
                     warnings.add("animations.yml " + name + " : pas une animation (change-interval, texts)");
                     continue;
                 }
+                known(warnings, "animations.yml " + name, a, "change-interval", "texts");
                 Long interval = number(a, "change-interval");
                 if (interval == null || interval <= 0) {
                     warnings.add("animations.yml " + name + ".change-interval : manquant ou invalide, 1000 ms");
@@ -157,6 +161,7 @@ public final class SettingsLoader {
                     warnings.add("config.yml conditions." + name + " : pas une condition");
                     continue;
                 }
+                known(warnings, "config.yml conditions." + name, c, "conditions", "type", "true", "false");
                 String type = string(c, "type", "AND").trim().toUpperCase(Locale.ROOT);
                 if (!type.equals("AND") && !type.equals("OR")) {
                     warnings.add("config.yml conditions." + name + ".type : « " + type + " » (AND ou OR), AND retenu");
@@ -182,30 +187,56 @@ public final class SettingsLoader {
         return v == null ? def : v;
     }
 
+    /**
+     * Dit les options d'une entrée que personne ne lit : une faute dans {@code display-condition}, et un tableau réservé à
+     * quelques-uns s'affiche chez tout le monde.
+     */
+    private static void known(List<String> warnings, String where, Map<String, Object> entry, String... options) {
+        for (String key : entry.keySet()) {
+            if (!List.of(options).contains(key)) {
+                warnings.add(where + "." + key + " : option inconnue (" + String.join(", ", options) + ")");
+            }
+        }
+    }
+
+    /** Entrée d'une liste de designs, de barres ou de tableaux ; null, avec un avertissement, si ce n'est pas une section. */
+    private static Map<String, Object> entry(List<String> warnings, String where, Map<String, Object> list, String name, String... options) {
+        Map<String, Object> m = section(list, name);
+        if (m == null) {
+            warnings.add(where + " : pas une section (" + String.join(", ", options) + ")");
+        } else {
+            known(warnings, where, m, options);
+        }
+        return m;
+    }
+
     private static void loadHeaderFooter(Settings s, Compiler compiler, Map<String, Object> hf) {
         s.headerFooter = bool(hf, "enabled", false);
         s.designs = new ArrayList<>();
-        if (hf == null) {
-            return;
-        }
         Map<String, Object> designs = section(hf, "designs");
-        if (designs == null && (hf.containsKey("header") || hf.containsKey("footer"))) {
-            designs = Map.of("default", hf);
-        }
         if (designs == null) {
             return;
         }
         for (String name : designs.keySet()) {
-            Map<String, Object> d = section(designs, name);
+            String where = "config.yml header-footer.designs." + name;
+            Map<String, Object> d = entry(s.warnings, where, designs, name, "display-condition", "header", "footer");
             if (d == null) {
                 continue;
             }
-            String where = "config.yml header-footer.designs." + name;
             s.designs.add(new Settings.Design(name,
                     compiler.display(string(d, "display-condition", null), where + ".display-condition"),
-                    compiler.text(String.join("\n", strings(d, "header")), where + ".header"),
-                    compiler.text(String.join("\n", strings(d, "footer")), where + ".footer")));
+                    fixedText(s, compiler, d, "header", where), fixedText(s, compiler, d, "footer", where)));
         }
+    }
+
+    /** En-tête ou pied : une animation y renverrait les deux, en entier, à chaque joueur et à chaque image. */
+    private static Template fixedText(Settings s, Compiler compiler, Map<String, Object> design, String key, String where) {
+        String text = String.join("\n", strings(design, key));
+        if (text.contains("%animation:")) {
+            s.warnings.add(where + "." + key + " : une animation ici renvoie tout l'en-tête et tout le pied à chaque joueur, à chaque"
+                    + " image. Mettez un texte fixe");
+        }
+        return compiler.text(text, where + "." + key);
     }
 
     private static void loadTabNames(Settings s, Compiler compiler, Map<String, Object> tl, Map<String, Object> groupsFile) {
@@ -219,33 +250,41 @@ public final class SettingsLoader {
             for (String key : groupsFile.keySet()) {
                 Map<String, Object> m = section(groupsFile, key);
                 if (m == null) {
+                    s.warnings.add("groups.yml " + key + " : pas une section (" + String.join(", ", PROPS) + ")");
                     continue;
                 }
                 if (key.equalsIgnoreCase("per-world")) {
                     for (String world : m.keySet()) {
                         Map<String, Object> wm = section(m, world);
                         if (wm == null) {
+                            s.warnings.add("groups.yml per-world." + world + " : pas une liste de groupes");
                             continue;
                         }
                         Map<String, Groups.Props> inWorld = new HashMap<>();
                         for (String g : wm.keySet()) {
-                            Map<String, Object> gm = section(wm, g);
+                            String where = "groups.yml per-world." + world + "." + g;
+                            Map<String, Object> gm = entry(s.warnings, where, wm, g, PROPS);
                             if (gm != null) {
-                                inWorld.put(g.toLowerCase(Locale.ROOT),
-                                        props(compiler, gm, "groups.yml per-world." + world + "." + g));
+                                inWorld.put(g.toLowerCase(Locale.ROOT), props(compiler, gm, where));
                             }
                         }
                         perWorld.put(world, inWorld);
                     }
-                } else if (key.equalsIgnoreCase("_DEFAULT_")) {
-                    defaults = props(compiler, m, "groups.yml _DEFAULT_");
                 } else {
-                    byGroup.put(key.toLowerCase(Locale.ROOT), props(compiler, m, "groups.yml " + key));
+                    known(s.warnings, "groups.yml " + key, m, PROPS);
+                    Groups.Props props = props(compiler, m, "groups.yml " + key);
+                    if (key.equalsIgnoreCase("_DEFAULT_")) {
+                        defaults = props;
+                    } else {
+                        byGroup.put(key.toLowerCase(Locale.ROOT), props);
+                    }
                 }
             }
         }
         s.groups = new Groups(defaults, byGroup, perWorld);
     }
+
+    private static final String[] PROPS = Arrays.stream(Groups.Prop.values()).map(p -> p.key).toArray(String[]::new);
 
     private static Groups.Props props(Compiler compiler, Map<String, Object> m, String where) {
         Template[] values = new Template[Groups.Prop.values().length];
@@ -312,11 +351,12 @@ public final class SettingsLoader {
             return;
         }
         for (String name : bars.keySet()) {
-            Map<String, Object> m = section(bars, name);
+            String where = "config.yml bossbar.bars." + name;
+            Map<String, Object> m = entry(s.warnings, where, bars, name,
+                    "style", "color", "progress", "text", "display-condition", "announcement-bar");
             if (m == null) {
                 continue;
             }
-            String where = "config.yml bossbar.bars." + name;
             Template style = compiler.text(string(m, "style", "PROGRESS"), where + ".style");
             Template color = compiler.text(string(m, "color", "PURPLE"), where + ".color");
             checkFixed(s, style, BAR_STYLES, where + ".style");
@@ -348,13 +388,16 @@ public final class SettingsLoader {
             return;
         }
         for (String name : boards.keySet()) {
-            Map<String, Object> m = section(boards, name);
+            String where = "config.yml scoreboard.scoreboards." + name;
+            Map<String, Object> m = entry(s.warnings, where, boards, name, "title", "lines", "display-condition");
             if (m == null) {
                 continue;
             }
-            String where = "config.yml scoreboard.scoreboards." + name;
             List<Settings.Line> lines = new ArrayList<>();
             List<String> raw = strings(m, "lines");
+            if (raw.size() > BOARD_LINES) {
+                s.warnings.add(where + ".lines : " + raw.size() + " lignes, le jeu ne montre que les " + BOARD_LINES + " premières");
+            }
             for (int i = 0; i < raw.size(); i++) {
                 String line = raw.get(i);
                 int split = line.indexOf("||");

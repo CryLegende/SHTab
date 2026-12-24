@@ -37,6 +37,7 @@ Utilisé sur : **Opale · Lobby**.
 - **Une valeur reste une valeur.** Un placeholder qui rend un texte contenant `%` n'est jamais relu comme un placeholder.
 - **Versions acceptées par le réseau.** Un relevé à part, hors des fils du jeu, envoie un ping de statut Minecraft (socket simple, sans NMS) à `versions.source` (`127.0.0.1:25565`, le proxy) toutes les `versions.interval-minutes` minutes et lit les numéros de version du texte de version de la réponse : le premier est le minimum, le dernier le maximum. Si la source ne répond pas ou n'a pas de numéro, la dernière plage connue reste ; avant tout relevé réussi, `fallback-min` et `fallback-max`. Une ligne de console seulement quand la plage change ou quand la source devient injoignable. Les textes écrivent « 1.19 à 26.4 » avec `%versions-min-short% &7à %versions-max-short%` : plus rien à retoucher à chaque version de Minecraft.
 - **Rechargement à chaud.** `/shtab reload` relit tout ; barres, tableaux et équipes suivent sans redémarrage (sauf `refresh-threads`, pris au démarrage). Un fichier illisible ne change rien (fichier et ligne donnés).
+- **Fautes dites en console** au démarrage et au rechargement : option inconnue ou mal écrite (y compris dans un tableau, une barre, un groupe ou une condition), couleur ou animation qui n'existe pas, tableau de plus de 15 lignes (le jeu ne montre pas les suivantes), animation dans l'en-tête ou le pied (chaque image les renverrait en entier à chaque joueur).
 
 ## Équipes et autres plugins
 
