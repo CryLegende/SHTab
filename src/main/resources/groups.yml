@@ -1,10 +1,12 @@
-# Textes du nom dans la liste (tabprefix, customtabname, tabsuffix) et de l'équipe (tagprefix, tagsuffix).
+# Textes du nom dans la liste (tabprefix, customtabname, tabsuffix), texte collé à droite de la ligne (tabright, un titre par
+# exemple ; vide ou absent : rien) et textes de l'équipe (tagprefix, tagsuffix).
 # Pour chaque texte : le groupe dans le monde du joueur (per-world), le groupe, _DEFAULT_ dans le monde, _DEFAULT_.
 # Sans customtabname, le nom est %player%.
 _DEFAULT_:
   tabprefix: '%vault-prefix%'
   customtabname: '%player%'
   tabsuffix: ''
+  tabright: ''
   tagprefix: '%vault-prefix%'
 admin:
   tabsuffix: ' &c♦'

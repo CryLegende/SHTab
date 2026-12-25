@@ -15,6 +15,7 @@ import org.Cry_Legende.sHTab.engine.Template;
 import org.Cry_Legende.sHTab.engine.Values;
 import org.Cry_Legende.sHTab.teams.TeamManager;
 import org.Cry_Legende.sHTab.text.Colors;
+import org.Cry_Legende.sHTab.text.TabLine;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
@@ -463,6 +464,20 @@ public final class PlayerState {
         if (suffix != null) {
             suffix.render(v, out);
         }
+        Template right = prop(v, Groups.Prop.TABRIGHT);
+        if (right != null && roomForRight(v)) {
+            int end = out.length();
+            right.render(v, out.append(TabLine.RIGHT));
+            if (out.length() == end + 1) {
+                out.setLength(end);
+            }
+        }
+    }
+
+    /** Assez peu de joueurs pour que le jeu garde des colonnes larges. */
+    private boolean roomForRight(Values v) {
+        int max = settings.tabRightMaxPlayers;
+        return max == 0 || Integer.parseInt(v.get(settings.online)) <= max;
     }
 
     private Template prop(Values v, Groups.Prop p) {
@@ -495,7 +510,7 @@ public final class PlayerState {
             return;
         }
         if (values.update(tabName, tabNameRenderer) || !tabNameSet) {
-            listName(parse(tabName.last()));
+            listName(TabLine.parse(tabName.last(), settings.miniMessage, settings.tabRightWidth));
             tabNameSet = true;
         }
     }

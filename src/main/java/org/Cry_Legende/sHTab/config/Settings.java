@@ -89,6 +89,11 @@ public final class Settings {
 
     public boolean tabNames;
     public Condition tabNamesDisabled;
+    /** Largeur d'une ligne de la liste, en pixels du jeu, pour coller {@code tabright} au bord droit. */
+    public int tabRightWidth;
+    /** Joueurs connectés au-delà desquels {@code tabright} n'est plus montré, 0 : jamais caché. */
+    public int tabRightMaxPlayers;
+    public PlaceholderDef online;
     public Groups groups;
 
     public boolean teams;

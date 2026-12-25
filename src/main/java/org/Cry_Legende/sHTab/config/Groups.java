@@ -13,8 +13,8 @@ public final class Groups {
 
     /** Textes réglables, dans l'ordre de {@link Props}. */
     public enum Prop {
-        TABPREFIX("tabprefix"), CUSTOMTABNAME("customtabname"), TABSUFFIX("tabsuffix"), TAGPREFIX("tagprefix"),
-        TAGSUFFIX("tagsuffix");
+        TABPREFIX("tabprefix"), CUSTOMTABNAME("customtabname"), TABSUFFIX("tabsuffix"), TABRIGHT("tabright"),
+        TAGPREFIX("tagprefix"), TAGSUFFIX("tagsuffix");
 
         public final String key;
 

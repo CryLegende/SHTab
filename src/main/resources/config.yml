@@ -59,11 +59,17 @@ header-footer:
       - '&f%online% &7joueurs en ligne'
       - '&7Site &fmonserveur.fr'
 
-# Nom de chaque joueur dans la liste : tabprefix + customtabname + tabsuffix de groups.yml.
+# Nom de chaque joueur dans la liste : tabprefix + customtabname + tabsuffix de groups.yml, puis tabright collé au bord droit.
 # disable-condition : vraie, le nom reste celui du jeu.
+# right-width : largeur d'une ligne en pixels du jeu, pour tabright. 193 est la plus grande qui tient en deux colonnes à la
+# taille d'interface automatique ; une ligne plus longue passe sous les barres de connexion.
+# right-max-players : au-delà de ce nombre de joueurs connectés, le jeu fait trois colonnes et tabright n'est plus montré
+# (0 : toujours montré).
 tablist-name-formatting:
   enabled: true
   disable-condition: ''
+  right-width: 193
+  right-max-players: 40
 
 # Une équipe par joueur, envoyée à chaque joueur : son nom fixe l'ordre de la liste (le premier type de tri d'abord).
 # Types de tri : GROUPS:a,b,c (rang du groupe principal ; a|b : même rang), PERMISSIONS:n1,n2 (première permission

@@ -125,6 +125,7 @@ public final class SettingsLoader {
         s.player = registry.placeholder("%player%");
         s.world = registry.placeholder("%world%");
         s.group = registry.placeholder("%group%");
+        s.online = registry.placeholder("%online%");
         s.primaryGroups = strings(config, "primary-group-finding-list");
         s.miniMessage = bool(section(config, "components"), "minimessage-support", true);
 
@@ -244,6 +245,8 @@ public final class SettingsLoader {
         s.tabNames = bool(tl, "enabled", false);
         s.tabNamesDisabled = compiler.display(string(tl, "disable-condition", null),
                 "config.yml tablist-name-formatting.disable-condition");
+        s.tabRightWidth = Math.toIntExact(Math.clamp(orDefault(number(tl, "right-width"), 193L), 40L, 400L));
+        s.tabRightMaxPlayers = Math.toIntExact(Math.clamp(orDefault(number(tl, "right-max-players"), 40L), 0L, 1000L));
         Groups.Props defaults = null;
         Map<String, Groups.Props> byGroup = new HashMap<>();
         Map<String, Map<String, Groups.Props>> perWorld = new HashMap<>();

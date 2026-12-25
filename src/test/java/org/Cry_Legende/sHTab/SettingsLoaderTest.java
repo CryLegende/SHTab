@@ -68,8 +68,8 @@ class SettingsLoaderTest {
                 "config.yml conditions.c.condition : option inconnue (conditions, type, true, false)",
                 "config.yml header-footer.designs.d.heder : option inconnue (display-condition, header, footer)",
                 "config.yml header-footer.designs.e : pas une section (display-condition, header, footer)",
-                "groups.yml admin.tabprefixe : option inconnue (tabprefix, customtabname, tabsuffix, tagprefix, tagsuffix)",
-                "groups.yml per-world.lobby.admin.belowname : option inconnue (tabprefix, customtabname, tabsuffix, tagprefix, tagsuffix)",
+                "groups.yml admin.tabprefixe : option inconnue (tabprefix, customtabname, tabsuffix, tabright, tagprefix, tagsuffix)",
+                "groups.yml per-world.lobby.admin.belowname : option inconnue (tabprefix, customtabname, tabsuffix, tabright, tagprefix, tagsuffix)",
                 "config.yml bossbar.bars.b.colour : option inconnue (style, color, progress, text, display-condition, announcement-bar)"),
                 s.warnings);
     }
